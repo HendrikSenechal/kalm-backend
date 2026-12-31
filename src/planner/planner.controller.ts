@@ -22,13 +22,17 @@ import {
   CalendarColorDto,
   SavePlannerItemDto,
 } from './planner.dto';
+import { CalendarService } from './calendar.service';
 import { PlannerService } from './planner.service';
 
 @ApiTags('Planner')
 @ApiBearerAuth()
 @Controller('planner')
 export class PlannerController {
-  constructor(private readonly planner: PlannerService) {}
+  constructor(
+    private readonly planner: PlannerService,
+    private readonly calendars: CalendarService,
+  ) {}
 
   @Get()
   getAll(@CurrentUser() me: Session, @Query() { from, to }: RangeDto) {
@@ -41,18 +45,18 @@ export class PlannerController {
   /** The secret address for Google Calendar's "From URL". */
   @Get('feed')
   feedUrl(@CurrentUser() me: Session) {
-    return this.planner.feedUrl(me.id);
+    return this.calendars.feedUrl(me.id);
   }
 
   @Post('feed')
   @HttpCode(200)
   renewFeed(@CurrentUser() me: Session) {
-    return this.planner.feedUrl(me.id, true);
+    return this.calendars.feedUrl(me.id, true);
   }
 
   @Post('calendars')
   addCalendar(@CurrentUser() me: Session, @Body() dto: AddCalendarDto) {
-    return this.planner.addCalendar(me.id, dto);
+    return this.calendars.add(me.id, dto);
   }
 
   @Put('calendars/:id')
@@ -62,7 +66,7 @@ export class PlannerController {
     @Param('id') id: string,
     @Body() { color }: CalendarColorDto,
   ): Promise<void> {
-    return this.planner.colorCalendar(me.id, id, color);
+    return this.calendars.setColor(me.id, id, color);
   }
 
   @Delete('calendars/:id')
@@ -71,7 +75,7 @@ export class PlannerController {
     @CurrentUser() me: Session,
     @Param('id') id: string,
   ): Promise<void> {
-    return this.planner.removeCalendar(me.id, id);
+    return this.calendars.remove(me.id, id);
   }
 
   /** Dinner at another time, on one day */

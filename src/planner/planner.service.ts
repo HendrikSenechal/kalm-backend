@@ -1,11 +1,5 @@
-import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { and, asc, between, eq, gte } from 'drizzle-orm';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { and, asc, between, eq } from 'drizzle-orm';
 import {
   type DatabaseProvider,
   InjectDrizzle,
@@ -17,29 +11,17 @@ import {
   habit,
   plannerItem,
   todo,
-  user,
 } from '../drizzle/schema';
 import { type Area, type Slot } from '../drizzle/schema.types';
-import { addDays, fromMinutes, today, toMinutes } from '../common/dates';
-import { type CalendarColor, DEFAULT_CALENDAR_COLOR } from '../common/enums';
+import { today } from '../common/dates';
 import { assertFound } from '../common/found';
 import { FriendService } from '../friend/friend.service';
-import { type RoutineDto } from '../routine/routine.dto';
 import { RoutineService } from '../routine/routine.service';
 import { UserService } from '../user/user.service';
-import { buildFeed, type FeedEvent } from './calendar-feed';
 import { CalendarReaderService } from './calendar-reader.service';
 import { type AnchorDay } from './anchors';
-import {
-  AddCalendarDto,
-  AnchorTimeDto,
-  SavePlannerItemDto,
-} from './planner.dto';
+import { AnchorTimeDto, SavePlannerItemDto } from './planner.dto';
 import { aboutOf, friendsIn, isCall, isWork, type Known } from './topic';
-
-const FEED_DAYS_BACK = 60;
-const EVER = '9999-12-31';
-const MOST_CALENDARS = 10;
 
 @Injectable()
 export class PlannerService {
@@ -49,7 +31,6 @@ export class PlannerService {
     private readonly users: UserService,
     private readonly friends: FriendService,
     private readonly routines: RoutineService,
-    private readonly config: ConfigService,
   ) {}
 
   async getOwn(userId: number, from: string, to: string) {
@@ -157,53 +138,6 @@ export class PlannerService {
       .insert(anchorDay)
       .values({ userId, name, day, startTime })
       .onDuplicateKeyUpdate({ set: { startTime } });
-  }
-
-  /** Reads it first, so a wrong link is noticed straight away. */
-  async addCalendar(
-    userId: number,
-    { name, url, color = DEFAULT_CALENDAR_COLOR }: AddCalendarDto,
-  ) {
-    const settings = await this.users.getSettings(userId);
-    if (settings.calendars.some((calendar) => calendar.url === url)) {
-      throw new BadRequestException('You have this calendar already');
-    }
-    if (settings.calendars.length >= MOST_CALENDARS) {
-      throw new BadRequestException(`At most ${MOST_CALENDARS} calendars`);
-    }
-    const daysAhead = await this.calendars.check(url);
-    const id = randomUUID();
-    await this.users.saveSettings(userId, {
-      ...settings,
-      calendars: [...settings.calendars, { id, name, url, color }],
-    });
-    return { id, daysAhead };
-  }
-
-  async colorCalendar(
-    userId: number,
-    id: string,
-    color: CalendarColor,
-  ): Promise<void> {
-    const settings = await this.users.getSettings(userId);
-    if (!settings.calendars.some((one) => one.id === id)) {
-      throw new NotFoundException('No such calendar');
-    }
-    await this.users.saveSettings(userId, {
-      ...settings,
-      calendars: settings.calendars.map((one) =>
-        one.id === id ? { ...one, color } : one,
-      ),
-    });
-  }
-
-  async removeCalendar(userId: number, id: string): Promise<void> {
-    const settings = await this.users.getSettings(userId);
-    const calendars = settings.calendars.filter((one) => one.id !== id);
-    if (calendars.length === settings.calendars.length) {
-      throw new NotFoundException('No such calendar');
-    }
-    await this.users.saveSettings(userId, { ...settings, calendars });
   }
 
   // Only the names, to see what an item is about
@@ -327,102 +261,7 @@ export class PlannerService {
         .where(and(eq(plannerItem.id, id), eq(plannerItem.userId, userId))),
     );
   }
-
-  /** The address of your feed; `renew` ends the old one. */
-  async feedUrl(userId: number, renew = false): Promise<{ url: string }> {
-    const [row] = await this.db
-      .select({ token: user.calendarToken })
-      .from(user)
-      .where(eq(user.id, userId));
-    let token = row?.token;
-    if (!token || renew) {
-      token = randomBytes(32).toString('base64url');
-      await this.db
-        .update(user)
-        .set({ calendarToken: token })
-        .where(eq(user.id, userId));
-    }
-    return {
-      url: `${this.config.get<string>('apiUrl')}/api/calendar-feed/${token}.ics`,
-    };
-  }
-
-  /** Your items, routines with a fixed time and birthdays. */
-  async feed(token: string): Promise<string> {
-    const [account] = await this.db
-      .select({ id: user.id, active: user.active })
-      .from(user)
-      .where(eq(user.calendarToken, token));
-    if (!account?.active) throw new NotFoundException('No such calendar');
-    const [items, routines, moved, friends] = await Promise.all([
-      this.db
-        .select()
-        .from(plannerItem)
-        .where(
-          and(
-            eq(plannerItem.userId, account.id),
-            gte(plannerItem.day, addDays(today(), -FEED_DAYS_BACK)),
-          ),
-        ),
-      this.routines.getAll(account.id),
-      this.routines.getDays(account.id, today(), EVER),
-      this.friends.getActive(account.id),
-    ]);
-    const events: FeedEvent[] = [
-      ...items.map((item) => ({
-        uid: `item-${item.id}`,
-        title: item.title,
-        day: item.day,
-        startTime: item.startTime,
-        endTime: item.endTime,
-        notes: item.notes,
-      })),
-      ...routines
-        .filter(({ startTime }) => startTime)
-        .map((routine) => ({
-          ...toEvent(routine, routine.startTime!),
-          uid: `routine-${routine.id}`,
-          day: today(),
-          repeat: 'DAILY' as const,
-          except: moved
-            .filter(({ routineId }) => routineId === routine.id)
-            .map(({ day }) => day),
-        })),
-      // At another time on that one day
-      ...moved.flatMap(({ routineId, day, startTime }) =>
-        routines
-          .filter(({ id }) => id === routineId)
-          .map((routine) => ({
-            ...toEvent(routine, startTime),
-            uid: `routine-${routineId}-${day}`,
-            day,
-          })),
-      ),
-      ...friends
-        .filter(({ birthday }) => birthday)
-        .map(({ id, name, birthday }) => ({
-          uid: `birthday-${id}`,
-          title: `${name}'s birthday`,
-          day: birthday!,
-          startTime: null,
-          endTime: null,
-          notes: null,
-          repeat: 'YEARLY' as const,
-        })),
-    ];
-    return buildFeed(events);
-  }
 }
-
-const toEvent = ({ name, steps }: RoutineDto, startTime: string) => {
-  const minutes = steps.reduce((sum, step) => sum + (step.minutes ?? 0), 0);
-  return {
-    title: name,
-    startTime,
-    endTime: fromMinutes(toMinutes(startTime) + (minutes || 30)),
-    notes: steps.map((step) => step.name).join('\n'),
-  };
-};
 
 const toRow = (dto: SavePlannerItemDto) => ({
   title: dto.title,
