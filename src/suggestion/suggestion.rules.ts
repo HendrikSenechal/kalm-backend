@@ -18,8 +18,7 @@ import { isAbout } from '../planner/topic';
 // what keeps you going (habits, moving, what's due) comes before seeing someone
 // a bit earlier, and no kind takes over the list.
 
-export type SuggestionKind =
-  'habit' | 'sport' | 'todo' | 'goal' | 'friend' | 'free';
+type SuggestionKind = 'habit' | 'sport' | 'todo' | 'goal' | 'friend' | 'free';
 
 export interface Suggestion {
   id: string;

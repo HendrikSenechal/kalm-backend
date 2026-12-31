@@ -1,7 +1,7 @@
 import { addDays, today, weekday } from '../common/dates';
 import { feelingsIn } from '../guide/guide.match';
 
-export interface QuickPlan {
+interface QuickPlan {
   title: string;
   day: string;
   startTime: string;

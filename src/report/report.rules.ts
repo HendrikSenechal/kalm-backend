@@ -67,7 +67,7 @@ export function planOf(step: {
   return { title, weekday: on, startTime, minutes };
 }
 
-export interface Measure {
+interface Measure {
   key: string;
   points: { day: string; value: number; goal: number }[];
 }

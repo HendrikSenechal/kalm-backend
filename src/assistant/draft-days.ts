@@ -12,7 +12,7 @@ import { sportMinutes } from '../common/sport';
 // Full days, worked out by the app itself. The assistant only makes them
 // personal: asked to think up a whole week, small AIs stop after a few things.
 
-export interface DraftHabit {
+interface DraftHabit {
   name: string;
   when: TimeOfDay;
   sport: boolean;
@@ -25,14 +25,14 @@ export interface DraftHabit {
 }
 
 /** Something to work on, most important first. */
-export interface DraftTask {
+interface DraftTask {
   title: string;
   by: string | null;
   // A loose to-do is done in one go; the rest gets time on more days
   once: boolean;
 }
 
-export interface DraftDay {
+interface DraftDay {
   day: string;
   wake: string;
   bed: string;

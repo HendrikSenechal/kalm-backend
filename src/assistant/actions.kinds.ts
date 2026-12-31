@@ -546,7 +546,7 @@ export const isKind = (name: string): name is KindName =>
   Object.hasOwn(KINDS, name);
 
 // Only what can be deleted on its own screen too
-export const REMOVABLE = [
+const REMOVABLE = [
   'plan',
   'todo',
   'goal',

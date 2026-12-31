@@ -17,7 +17,7 @@ type Todo = Item & { term: GoalTerm | null };
  * What matters most first: by the order of the areas, then by day (without
  * one last). Without an area comes after them all, and what's done at the end.
  */
-export function byImportance(areas: Area[]) {
+function byImportance(areas: Area[]) {
   const rank = (area: string | null) => {
     const index = areas.findIndex(({ id }) => id === area);
     return index < 0 ? areas.length : index;

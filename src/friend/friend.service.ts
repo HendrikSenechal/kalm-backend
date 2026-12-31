@@ -16,7 +16,7 @@ import { SaveFriendDto, SaveHangoutDto } from './friend.dto';
 import { type ToSee, toSee } from './friend.rules';
 
 /** Days until the next birthday; 29 February is on 1 March in other years. */
-export function daysToBirthday(birthday: string, from: string): number {
+function daysToBirthday(birthday: string, from: string): number {
   const year = Number(from.slice(0, 4));
   const inYear = (y: number) =>
     new Date(

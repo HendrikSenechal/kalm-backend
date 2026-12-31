@@ -2,21 +2,21 @@ import type { TimeOfDay } from '../common/enums';
 import type { RoutineStep } from '../drizzle/schema';
 
 /** The webapp asks for last night's score, or that there is none. */
-export const SLEEP: RoutineStep = {
+const SLEEP: RoutineStep = {
   id: 'sleep',
   name: 'Sleep score',
   minutes: null,
 };
 
 /** The webapp shows five affirmations to say for this step. */
-export const AFFIRMATIONS: RoutineStep = {
+const AFFIRMATIONS: RoutineStep = {
   id: 'affirmations',
   name: 'Affirmations',
   minutes: null,
 };
 
 /** And for this one the goal text of the settings, to read. */
-export const GOAL: RoutineStep = { id: 'goal', name: 'My goal', minutes: null };
+const GOAL: RoutineStep = { id: 'goal', name: 'My goal', minutes: null };
 
 /** To write in the journal; the webapp only counts it once there's a text. */
 export const JOURNAL: RoutineStep = {

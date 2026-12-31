@@ -3,7 +3,7 @@
 
 import { type GuideType } from '../common/enums';
 
-export interface GuideCandidate {
+interface GuideCandidate {
   id: number;
   type: GuideType;
   title: string;

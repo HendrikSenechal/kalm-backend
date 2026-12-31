@@ -27,7 +27,7 @@ import {
 } from './habit.rules';
 import { HabitDayDto, HabitDto, LogHabitDto, SaveHabitDto } from './habit.dto';
 
-export type HabitRow = typeof habit.$inferSelect;
+type HabitRow = typeof habit.$inferSelect;
 export type HabitWithCounts = HabitRow & { counts: Counts };
 
 @Injectable()

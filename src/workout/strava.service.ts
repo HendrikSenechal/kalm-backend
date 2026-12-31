@@ -50,7 +50,7 @@ const TYPES: [RegExp, string][] = [
 ];
 
 /** Strava's "WeightTraining" as a type here: "Weight training". */
-export function sportFrom(name: string): string {
+function sportFrom(name: string): string {
   const known = TYPES.find(([pattern]) => pattern.test(name));
   if (known) return known[1];
   const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();

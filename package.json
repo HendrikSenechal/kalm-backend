@@ -46,7 +46,6 @@
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
     "@nestjs/schematics": "^12.0.0",
-    "@nestjs/testing": "^12.0.1",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
@@ -59,7 +58,6 @@
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
     "ts-jest": "^29.4.0",
-    "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.2"

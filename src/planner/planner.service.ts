@@ -40,7 +40,7 @@ import { aboutOf, friendsIn, isCall, isWork, type Known } from './topic';
 
 const FEED_DAYS_BACK = 60;
 const EVER = '9999-12-31';
-export const MOST_CALENDARS = 10;
+const MOST_CALENDARS = 10;
 
 @Injectable()
 export class PlannerService {

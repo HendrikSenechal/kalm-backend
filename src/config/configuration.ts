@@ -1,6 +1,6 @@
 // CORS_ORIGINS as a JSON list or, since hosting panels often strip the
 // quotes, a plain comma-separated list (brackets and quotes are ignored)
-export function parseOrigins(value: string | undefined): string[] {
+function parseOrigins(value: string | undefined): string[] {
   return (value ?? '')
     .replace(/[[\]"']/g, '')
     .split(',')
@@ -113,7 +113,7 @@ export interface DatabaseConfig {
   url: string;
 }
 
-export interface JwtConfig {
+interface JwtConfig {
   expirationInterval: number;
   rememberInterval: number;
   secret: string;

@@ -117,7 +117,7 @@ const plannedIds = (actions: ChatAction[]) =>
     .filter(({ state, step }) => state === 'done' && step?.kind === DAYS)
     .flatMap(({ step }) => step!.key.ids ?? []);
 
-export interface ToolResult {
+interface ToolResult {
   content: string;
   isError?: boolean;
 }

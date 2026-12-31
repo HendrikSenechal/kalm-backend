@@ -15,7 +15,7 @@ export interface Lately {
   urges: string[];
 }
 
-export type State = 'unknown' | 'steady' | 'wobbly' | 'struggling';
+type State = 'unknown' | 'steady' | 'wobbly' | 'struggling';
 
 const LOW = 2;
 

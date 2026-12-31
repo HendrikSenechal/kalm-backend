@@ -1,7 +1,7 @@
 // ok: works. overloaded: too busy. limit: free limit or credit used up. key:
 // wrong or not allowed. model: doesn't exist (any more). slow: no answer in
 // time. error: anything else. off: no key.
-export const SERVICE_STATES = [
+const SERVICE_STATES = [
   'ok',
   'overloaded',
   'limit',

@@ -61,7 +61,7 @@ const COMING_DAYS = 14;
 // Messages in which it may have planned what's still ahead
 const PLANNED_IN = 300;
 
-export interface UploadedAttachment extends Attachment {
+interface UploadedAttachment extends Attachment {
   originalname: string;
 }
 

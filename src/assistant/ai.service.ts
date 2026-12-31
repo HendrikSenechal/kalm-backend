@@ -22,7 +22,7 @@ const TOOL_ROUNDS = 10;
 
 // Where the assistant may look things up: health services and professional
 // bodies, no blogs or shops
-export const TRUSTED_SITES = [
+const TRUSTED_SITES = [
   'nhs.uk',
   'mind.org.uk',
   'nimh.nih.gov',
@@ -35,7 +35,7 @@ export const TRUSTED_SITES = [
   'geestelijkgezondvlaanderen.be',
 ];
 
-export const isTrusted = (url: string): boolean => {
+const isTrusted = (url: string): boolean => {
   try {
     const { protocol, hostname } = new URL(url);
     return (

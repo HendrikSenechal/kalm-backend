@@ -10,7 +10,7 @@ export interface Known {
   friends: string[];
 }
 
-export interface About {
+interface About {
   topic: PlannerTopic;
   // For its colour
   group: PlanGroup;

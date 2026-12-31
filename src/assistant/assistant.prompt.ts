@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { GUIDE_TYPES, type Tone } from '../common/enums';
 
 // The webapp has a name for each (src/lib/options.js)
-export const SCREENS = [
+const SCREENS = [
   '/',
   '/plan',
   '/todo',

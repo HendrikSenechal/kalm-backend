@@ -14,7 +14,7 @@ import { type Block, lighten } from './draft-days';
 
 // Whole days planned at once, with one card a day in the chat
 
-export const MOST_DAYS = 14;
+const MOST_DAYS = 14;
 export const MOST_ITEMS = 100;
 
 export const Range = z

@@ -91,7 +91,7 @@ export const takesLonger = (one: GoalTerm, other: GoalTerm) =>
 export const TONES = ['gentle', 'balanced', 'direct'] as const;
 export type Tone = (typeof TONES)[number];
 
-export const NOTIFICATION_TYPES = [
+const NOTIFICATION_TYPES = [
   'checkin',
   'habit',
   'winddown',
@@ -108,8 +108,8 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-// The only ones that reach your phone, once a day each (the report once a week); the
-// rest wait in the app
+// The only ones that reach your phone, once a day each (the report once a
+// week); the rest wait in the app
 export const PUSHED: NotificationType[] = [
   'checkin',
   'food',
@@ -117,7 +117,6 @@ export const PUSHED: NotificationType[] = [
   'report',
 ];
 
-// What something in the planner is about; the webapp has a colour for each
 /** The planner's colours: green, orange, red, purple and blue. */
 export type PlanGroup = 'work' | 'sport' | 'friends' | 'journal' | 'personal';
 
@@ -155,6 +154,7 @@ export const DEFAULT_CALENDAR_COLOR: CalendarColor = 'peacock';
 export const BLOCK_PLACES = ['before', 'after'] as const;
 export type BlockPlace = (typeof BLOCK_PLACES)[number];
 
+// What something in the planner is about; the webapp has a colour for each
 export const PLANNER_TOPICS = [
   'goal',
   'todo',

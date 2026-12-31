@@ -4,7 +4,7 @@ import { type TimeOfDay } from '../common/enums';
 // When the routines come on a day with work or something at night: the app
 // works it out itself, as clock times are what small AIs get wrong
 
-export interface DayRoutine {
+interface DayRoutine {
   id: number;
   timeOfDay: TimeOfDay;
   // As on every other day; null: no set time
