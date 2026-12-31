@@ -40,6 +40,7 @@ import { PlannerService } from '../planner/planner.service';
 import { QuitService } from '../quit/quit.service';
 import { UserService } from '../user/user.service';
 import { ActionsService } from './actions.service';
+import { KindsService } from './kinds.service';
 import { PictureService } from './picture.service';
 import { aboutThem } from './about-them';
 import { quickPlan } from './quick-plan';
@@ -85,6 +86,7 @@ export class AssistantService {
     private readonly planner: PlannerService,
     private readonly habits: HabitService,
     private readonly actions: ActionsService,
+    private readonly kinds: KindsService,
     private readonly picture: PictureService,
   ) {}
 
@@ -254,7 +256,7 @@ export class AssistantService {
   ): Promise<Answer | null> {
     const plan = quickPlan(text);
     if (!plan) return null;
-    const action = await this.actions.save(userId, 'plan', plan);
+    const action = await this.kinds.save(userId, 'plan', plan);
     return { content: "It's in your planner.", data: { actions: [action] } };
   }
 

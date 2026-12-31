@@ -14,6 +14,8 @@ import { MealModule } from '../meal/meal.module';
 import { WorkoutModule } from '../workout/workout.module';
 import { FriendModule } from '../friend/friend.module';
 import { ActionsService } from './actions.service';
+import { DayPlannerService } from './day-planner.service';
+import { KindsService } from './kinds.service';
 import { PictureService } from './picture.service';
 import { ScheduleService } from './schedule.service';
 import { GoalModule } from '../goal/goal.module';
@@ -44,6 +46,8 @@ import { QuitModule } from '../quit/quit.module';
   providers: [
     AssistantService,
     ActionsService,
+    KindsService,
+    DayPlannerService,
     PictureService,
     ScheduleService,
   ],

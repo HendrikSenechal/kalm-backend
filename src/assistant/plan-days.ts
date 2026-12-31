@@ -6,11 +6,13 @@ import {
   DAY_PATTERN,
   daysBetween,
   formatDay,
+  fromMinutes,
   TIME_PATTERN,
   toMinutes,
   weekday,
 } from '../common/dates';
 import { type Block, lighten } from './draft-days';
+import { type Shifted } from './shift-routines';
 
 // Whole days planned at once, with one card a day in the chat
 
@@ -209,6 +211,49 @@ export const daysSaidSomethingAbout = ({
     // '2027-02-01#3'
     ...work.map(({ block }) => block.slice(0, 10)),
   ]);
+
+/** Which days are done over, and which stay as they are. */
+export function scopeOf(
+  { days, work }: Pick<z.infer<typeof PlanDays>, 'days' | 'work'>,
+  // Their message
+  asked: string,
+  today: string,
+) {
+  const about = daysSaidSomethingAbout({ days, work });
+  const isNamed = namedDays(asked, today);
+  const isOther = (on: string) => isNamed !== null && !isNamed(on);
+  const isKept = (on: string) =>
+    (!isWholeWeek(asked) && about.size > 0 && !about.has(on)) || isOther(on);
+  const isOnlyAdded = (on: string) =>
+    days.find(({ day }) => day === on)?.fullness === 'only_added';
+  return {
+    /** They named days, and not this one */
+    isOther,
+    /** Nothing is said about it */
+    isKept,
+    isOnlyAdded,
+    isOver: (on: string) => !isKept(on) && !isOnlyAdded(on),
+  };
+}
+
+/** The draft didn't know of a late night that was added since. */
+export const startLater = (
+  blocks: Block[],
+  drafted: Shifted[],
+  shifted: Shifted[],
+): Block[] =>
+  blocks.map((block) => {
+    const start = shifted.find(({ day }) => day === block.day)?.from;
+    const then = drafted.find(({ day }) => day === block.day);
+    if (!start || !then || block.startTime >= start) return block;
+    const minutes = toMinutes(start) - toMinutes(then.from ?? then.wake);
+    const move = (time: string) => fromMinutes(toMinutes(time) + minutes);
+    return {
+      ...block,
+      startTime: move(block.startTime),
+      endTime: move(block.endTime),
+    };
+  });
 
 // A habit and what's good for them follow from the title
 const TOPICS: Record<Block['kind'], PlannerTopic | null> = {
