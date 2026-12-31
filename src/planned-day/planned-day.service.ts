@@ -5,63 +5,40 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import {
-  type PlannedChange,
-  type PlannedState,
-  type Slot,
-} from '../drizzle/schema';
-import {
-  addDays,
-  daysBetween,
-  formatDay,
-  fromMinutes,
-  localNow,
-  today,
-  toMinutes,
-} from '../common/dates';
 import { ScheduleService } from '../assistant/schedule.service';
-import { aroundShift } from '../assistant/shift-routines';
+import { addDays, formatDay, localNow, today } from '../common/dates';
+import { type PlannedChange, type PlannedState } from '../drizzle/schema';
 import { GoalService } from '../goal/goal.service';
-import { isPaused } from '../habit/habit.rules';
 import { NotificationService } from '../notification/notification.service';
-import { anchorsOn } from '../planner/anchors';
 import { PlannedDayStore } from '../planner/planned-day.store';
 import { PlannerService } from '../planner/planner.service';
-import { isAbout, isCall } from '../planner/topic';
-import { minutesOf } from '../routine/routine.rules';
 import { RoutineService } from '../routine/routine.service';
 import { UserService } from '../user/user.service';
 import {
-  isAppointment,
-  missedBy,
-  type Movable,
-  rankOf,
-  rearrange,
-  type Span,
-  spanOf,
-} from './rearrange';
+  type Around,
+  busySpans,
+  dayLimits,
+  type DayNow,
+  dayNow,
+  describe,
+  isChanged,
+  isOtherFinished,
+  isStillAt,
+  missedSpans,
+  movableItems,
+  movedItems,
+  pinnedNow,
+  placeForTodo,
+  routineTimes,
+  seenAfter,
+  seenNow,
+  todosToOffer,
+  toMovable,
+} from './planned-day.rules';
+import { rearrange, type Span, spanOf } from './rearrange';
 
 // Calendars are read again every 15 minutes at most
 const EVERY_MS = 5 * 60_000;
-const MEAL = 30;
-const TODO = 30;
-const MOST_TODOS = 2;
-// Before that a routine for the evening is no end of the day
-const EVENING = 16 * 60;
-
-const isSame = (a: Slot, b: Slot) =>
-  a.startTime === b.startTime && a.endTime === b.endTime;
-// The database puts the fields of what it keeps in another order
-const slotsText = (slots: Slot[]) =>
-  slots
-    .map(({ startTime, endTime }) => `${startTime} ${endTime}`)
-    .sort()
-    .join();
-const isOther = (
-  a: Record<string, string | null>,
-  b: Record<string, string | null>,
-) => Object.keys({ ...a, ...b }).some((name) => a[name] !== b[name]);
-const slotOf = ({ startTime, endTime }: Slot): Slot => ({ startTime, endTime });
 
 /**
  * Days that are planned stay right: when something is added, moved or removed,
@@ -128,7 +105,7 @@ export class PlannedDayService
     for (const { id, was, now } of change.items) {
       const item = items.find((one) => one.id === id);
       // Not what you changed yourself since
-      if (item && isSame(item, now)) {
+      if (isStillAt(item, now)) {
         await this.planner.setTime(userId, id, was);
       }
     }
@@ -203,7 +180,10 @@ export class PlannedDayService
     }
   }
 
-  private async load(userId: number, planned: { day: string }[]) {
+  private async load(
+    userId: number,
+    planned: { day: string }[],
+  ): Promise<Around> {
     const [from, to] = [planned[0].day, planned.at(-1)!.day];
     const [settings, range, routines, logs, { todos, goals, areas }] =
       await Promise.all([
@@ -220,258 +200,130 @@ export class PlannedDayService
     userId: number,
     day: string,
     state: PlannedState,
-    all: Awaited<ReturnType<PlannedDayService['load']>>,
+    around: Around,
   ): Promise<PlannedChange | null> {
-    const { seen } = state;
-    const items = all.items.filter((item) => item.day === day);
-    const timesOf = ({ routineDays, routines }: typeof all) =>
-      routines.flatMap((routine) => {
-        const own = routineDays.find(
-          (one) => one.day === day && one.routineId === routine.id,
-        );
-        const startTime = own?.startTime ?? routine.startTime;
-        const minutes = minutesOf(routine);
-        return startTime ? [{ routine, startTime, minutes }] : [];
-      });
-    const times = timesOf(all);
-    const meals = anchorsOn(all.settings.rhythm.anchors, all.anchorDays, day);
-    const finished = Object.fromEntries(
-      all.logs
-        .filter((log) => log.day === day && log.completedAt)
-        .map((log) => [String(log.routineId), log.completedAt!]),
-    );
-    // A calendar that doesn't answer isn't empty
-    const events =
-      all.failedCalendars.length && seen
-        ? seen.events
-        : all.events
-            .filter((event) => event.day === day && event.startTime)
-            .map(slotOf);
-    const moments = momentsOf(times, meals);
-    const wants = new Map(seen?.items.map((item) => [item.id, item]));
-    // At another time than it was left at: you did that
-    const isYours = (item: Slot & { id: number }) => {
-      const before = wants.get(item.id);
-      return !before || !isSame(before, item);
-    };
-    const look = (
-      rows: (Slot & { id: number })[],
-      at: Record<string, string | null> = moments,
-    ): PlannedState['seen'] => ({
-      items: rows.map((item) => ({
-        id: item.id,
-        ...slotOf(item),
-        want: slotOf(
-          (rows === items && isYours(item) ? null : wants.get(item.id)?.want) ??
-            item,
-        ),
-      })),
-      events,
-      moments: at,
-      finished,
-    });
-
+    const time = localNow();
+    const now = dayNow(day, state, around, time);
+    const { pinned, offered, seen } = state;
     if (!seen || state.isUndone) {
       await this.store.save(userId, day, {
-        pinned: state.pinned,
-        offered: state.offered,
-        seen: look(items),
+        pinned,
+        offered,
+        seen: seenNow(now),
       });
       return null;
     }
-    const pinned = [
-      ...new Set([
-        ...state.pinned.filter((id) => items.some((item) => item.id === id)),
-        ...items.filter(isYours).map(({ id }) => id),
-      ]),
-    ];
-    const now = localNow();
-    const isToday = day === now.slice(0, 10);
-    const clock = now.slice(11);
-    // A routine just finished, late: what was planned meanwhile still has to come
-    const missed = isToday
-      ? times.flatMap(({ routine, startTime, minutes }) => {
-          const at = finished[routine.id];
-          if (!at || seen.finished[routine.id]) return [];
-          return missedBy({ from: startTime, minutes }, at) ?? [];
-        })
-      : [];
-    const isChanged =
-      missed.length > 0 ||
-      items.some(isYours) ||
-      seen.items.some(({ id }) => !items.some((item) => item.id === id)) ||
-      slotsText(seen.events) !== slotsText(events) ||
-      isOther(seen.moments, moments);
-    if (!isChanged) {
-      if (isOther(seen.finished, finished)) {
-        await this.store.save(userId, day, { ...state, seen: look(items) });
+    const missed = missedSpans(now);
+    if (!isChanged(now, seen, missed)) {
+      if (isOtherFinished(now)) {
+        await this.store.save(userId, day, { ...state, seen: seenNow(now) });
       }
       return null;
     }
 
-    const isMissed = ({ startTime }: Slot) =>
-      startTime !== null &&
-      missed.some(({ from, to }) => startTime >= from && startTime < to);
-    const canMove = (item: (typeof items)[number]) => {
-      if (item.done) return false;
-      const isFixed =
-        !isCall(item.title) &&
-        isAppointment(item.title, item.about.friendIds.length > 0);
-      if (isFixed) return false;
-      if (isMissed(item)) return true;
-      if (pinned.includes(item.id)) return false;
-      // What had no room gets it as soon as there is
-      if (!item.startTime) return Boolean(wants.get(item.id)?.want.startTime);
-      return !isToday || item.startTime >= clock;
-    };
-    const movable = items.filter(canMove);
-
+    const pinnedToo = pinnedNow(now);
+    const movable = movableItems(now, pinnedToo, missed);
     // The routines go first: around work, or something late
-    const shifted = await this.schedule.shifted(
+    const { sleep, routines } = await this.moveRoutines(
       userId,
       day,
-      day,
+      time,
       movable.map(({ id }) => id),
     );
+    const times = routines.length
+      ? routineTimes(day, {
+          ...around,
+          routineDays: await this.routines.getDays(userId, day, day),
+        })
+      : now.times;
+    const busy = busySpans(now, movable, times);
+    const within = dayLimits(now, sleep, times);
+    const places = rearrange(
+      movable.map((item) => toMovable(now, item)),
+      busy,
+      within,
+    );
+    for (const [id, slot] of places) {
+      await this.planner.setTime(userId, id, slot);
+    }
+    const placed = movable
+      .map((item) => ({ ...item, ...places.get(item.id) }))
+      .filter(({ startTime }) => startTime);
+    const { added, todoIds } = await this.addTodos(
+      userId,
+      now,
+      [...busy, ...placed.map(spanOf)],
+      within,
+    );
+
+    const change: PlannedChange = {
+      at: new Date().toISOString(),
+      items: movedItems(now, places),
+      added,
+      routines,
+    };
+    const isMoved =
+      change.items.length + change.added.length + change.routines.length > 0;
+    const addedItems = (await this.planner.getOwn(userId, day, day)).filter(
+      ({ id }) => added.some((one) => one.id === id),
+    );
+    await this.store.save(
+      userId,
+      day,
+      {
+        pinned: pinnedToo,
+        offered: [...offered, ...todoIds],
+        seen: seenAfter(now, times, places, missed, addedItems),
+      },
+      isMoved ? change : undefined,
+    );
+    return isMoved ? change : null;
+  }
+
+  /** `except`: the items that can go around the routines. */
+  private async moveRoutines(
+    userId: number,
+    day: string,
+    time: string,
+    except: number[],
+  ) {
+    const shifted = await this.schedule.shifted(userId, day, day, except);
     const toMove = await this.schedule.routinesToMove(
       userId,
       shifted,
       day,
       day,
-      now,
+      time,
     );
-    const moved = [...toMove].flatMap(([on, routines]) =>
-      routines.map((one) => ({ ...one, on })),
-    );
-    for (const { id, on, startTime } of moved) {
-      await this.routines.setDay(
-        userId,
-        id,
-        on,
-        startTime ? { startTime, chosen: false } : null,
-      );
-    }
-    const after = moved.length
-      ? timesOf({
-          ...all,
-          routineDays: await this.routines.getDays(userId, day, day),
-        })
-      : times;
-
-    const busy: Span[] = [
-      ...items
-        .filter((item) => item.startTime && !movable.includes(item))
-        .map(spanOf),
-      ...events.map((event) => {
-        const { from, to } = aroundShift(
-          event.startTime!,
-          event.endTime ??
-            fromMinutes(Math.min(1439, toMinutes(event.startTime!) + 60)),
+    const routines: PlannedChange['routines'] = [];
+    for (const [on, rows] of toMove) {
+      for (const { id, title, startTime, was, from, now: to } of rows) {
+        await this.routines.setDay(
+          userId,
+          id,
+          on,
+          startTime ? { startTime, chosen: false } : null,
         );
-        return spanOf({ startTime: from, endTime: to });
-      }),
-      ...after.map(({ startTime, minutes }) => ({
-        from: toMinutes(startTime),
-        to: toMinutes(startTime) + minutes,
-      })),
-      ...meals.map(({ time }) => ({
-        from: toMinutes(time),
-        to: toMinutes(time) + MEAL,
-      })),
-    ];
-    const sleep = shifted.find((one) => one.day === day)!;
-    const wake = toMinutes(sleep.from ?? sleep.wake);
-    const bed = toMinutes(sleep.bed);
-    const within = {
-      from: isToday ? Math.max(wake, toMinutes(clock)) : wake,
-      to: Math.min(
-        bed > wake ? bed : 1439,
-        ...after
-          .filter(({ routine }) => routine.timeOfDay === 'evening')
-          .map(({ startTime }) => toMinutes(startTime))
-          .filter((at) => at >= EVENING),
-      ),
-    };
-
-    const areaOf = (area: string | null) => {
-      const index = all.areas.findIndex(({ id }) => id === area);
-      return index < 0 ? all.areas.length : index;
-    };
-    const wanted = movable.map((item): Movable => {
-      const about = [...all.todos, ...all.goals].find(
-        (one) => !one.done && isAbout(item.title, one.title),
-      );
-      const belongs = wants.get(item.id)?.want;
-      const isPast = (slot?: Slot) =>
-        !slot?.startTime ||
-        (isToday && slot.startTime < clock) ||
-        isYours(item);
-      // Its own time is over: from where it is now on
-      const want = isPast(belongs) && item.startTime ? slotOf(item) : belongs!;
-      return {
-        id: item.id,
-        now: slotOf(item),
-        want: want as Movable['want'],
-        rank: rankOf(
-          item.about.topic,
-          item.about.isWork,
-          about
-            ? {
-                daysLeft: about.day ? daysBetween(day, about.day) : null,
-                area: areaOf(about.area),
-              }
-            : null,
-        ),
-      };
-    });
-    const places = rearrange(wanted, busy, within);
-    for (const [id, slot] of places) {
-      await this.planner.setTime(userId, id, slot);
+        routines.push({ id, title, startTime, was, on, from, to });
+      }
     }
-    const rows = items.map((item) => ({ ...item, ...places.get(item.id) }));
+    return { sleep: shifted.find((one) => one.day === day)!, routines };
+  }
 
-    const free = isPaused(all.settings.pauses, day)
-      ? []
-      : all.todos
-          .filter(
-            (todo) =>
-              !todo.done &&
-              todo.day !== null &&
-              (todo.day === day || (isToday && todo.day < day)) &&
-              !state.offered.includes(todo.id) &&
-              // On another day it has its place already
-              !all.items.some((item) => isAbout(item.title, todo.title)),
-          )
-          .slice(0, Math.max(0, MOST_TODOS - state.offered.length));
+  /** What's due gets a place where there's still room. */
+  private async addTodos(
+    userId: number,
+    now: DayNow,
+    busy: Span[],
+    within: Span,
+  ) {
+    const { day } = now;
+    const taken = [...busy];
     const added: PlannedChange['added'] = [];
-    const offered = [...state.offered];
-    const taken = [
-      ...busy,
-      ...rows.flatMap((item) =>
-        item.startTime && movable.some(({ id }) => id === item.id)
-          ? [spanOf(item)]
-          : [],
-      ),
-    ];
-    for (const todo of free) {
-      // Not before what's there already: only where there's still room
-      const start = todo.time && todo.day === day ? todo.time : '10:00';
-      const slot = rearrange(
-        [
-          {
-            id: 0,
-            now: { startTime: null, endTime: null },
-            want: {
-              startTime: start,
-              endTime: fromMinutes(toMinutes(start) + TODO),
-            },
-            rank: 0,
-          },
-        ],
-        taken,
-        within,
-      ).get(0);
-      if (!slot?.startTime) continue;
+    const todoIds: number[] = [];
+    for (const todo of todosToOffer(now)) {
+      const slot = placeForTodo(todo, day, taken, within);
+      if (!slot) continue;
       const { id } = await this.planner.create(userId, {
         title: todo.title,
         day,
@@ -480,86 +332,9 @@ export class PlannedDayService
         done: false,
       });
       taken.push(spanOf(slot));
-      offered.push(todo.id);
+      todoIds.push(todo.id);
       added.push({ id, title: todo.title, startTime: slot.startTime });
     }
-
-    const change: PlannedChange = {
-      at: new Date().toISOString(),
-      items: items.flatMap((item) => {
-        const slot = places.get(item.id);
-        return slot
-          ? [{ id: item.id, title: item.title, was: slotOf(item), now: slot }]
-          : [];
-      }),
-      added,
-      routines: moved.map(({ id, title, startTime, was, on, from, now }) => ({
-        id,
-        title,
-        startTime,
-        was,
-        on,
-        from,
-        to: now,
-      })),
-    };
-    const isMoved =
-      change.items.length + change.added.length + change.routines.length > 0;
-    const seenNow = look(items, momentsOf(after, meals))!;
-    await this.store.save(
-      userId,
-      day,
-      {
-        pinned,
-        offered,
-        seen: {
-          ...seenNow,
-          items: [
-            ...seenNow.items.map((item) => ({
-              ...item,
-              ...places.get(item.id),
-              // What was moved by a late morning belongs there from now on
-              ...(isMissed(item) && {
-                want: places.get(item.id)?.startTime
-                  ? places.get(item.id)!
-                  : item.want,
-              }),
-            })),
-            ...(await this.planner.getOwn(userId, day, day))
-              .filter(({ id }) => added.some((one) => one.id === id))
-              .map((item) => ({
-                id: item.id,
-                ...slotOf(item),
-                want: slotOf(item),
-              })),
-          ],
-        },
-      },
-      isMoved ? change : undefined,
-    );
-    return isMoved ? change : null;
+    return { added, todoIds };
   }
-}
-
-const momentsOf = (
-  times: { routine: { id: number }; startTime: string }[],
-  meals: { name: string; time: string }[],
-): Record<string, string | null> =>
-  Object.fromEntries([
-    ...times.map(({ routine, startTime }) => [
-      `routine-${routine.id}`,
-      startTime,
-    ]),
-    ...meals.map(({ name, time }) => [`meal-${name}`, time]),
-  ]);
-
-/** "Walk at 15:00, Read has no time yet": for the notification. */
-function describe({ items, added, routines }: PlannedChange): string {
-  return [
-    ...items.map(({ title, now }) =>
-      now.startTime ? `${title} at ${now.startTime}` : `no room for ${title}`,
-    ),
-    ...added.map(({ title, startTime }) => `${title} at ${startTime}`),
-    ...routines.map(({ title, to }) => `${title} at ${to ?? 'any time'}`),
-  ].join(', ');
 }

@@ -10,6 +10,7 @@ import { type MealService } from '../meal/meal.service';
 import { type PlannerService } from '../planner/planner.service';
 import { type QuitService } from '../quit/quit.service';
 import { type RoutineService } from '../routine/routine.service';
+import { type ResultOf } from '../types/result-of';
 import { type WorkoutService } from '../workout/workout.service';
 import { type howItGoes } from './how-it-goes';
 import { type ScheduleService } from './schedule.service';
@@ -17,40 +18,37 @@ import { type Shifted } from './shift-routines';
 
 // What the services give, for the pictures made of it
 
-type Result<T extends (...args: never[]) => Promise<unknown>> = Awaited<
-  ReturnType<T>
->;
-
-export type Urge = Result<QuitService['getOne']>['logs'][number] & {
+export type Urge = ResultOf<QuitService['getOne']>['logs'][number] & {
   /** What they are letting go of */
   about: string;
 };
 
 /** The days that were. */
 export interface Tracked {
-  checkins: Result<CheckinService['getRange']>;
-  nights: Result<CheckinService['getSleep']>;
-  entries: Result<JournalService['getRange']>;
-  meals: Result<MealService['getRange']>;
-  workouts: Result<WorkoutService['getRange']>;
-  hangouts: Result<FriendService['getHangouts']>;
+  checkins: ResultOf<CheckinService['getRange']>;
+  nights: ResultOf<CheckinService['getSleep']>;
+  entries: ResultOf<JournalService['getRange']>;
+  meals: ResultOf<MealService['getRange']>;
+  workouts: ResultOf<WorkoutService['getRange']>;
+  hangouts: ResultOf<FriendService['getHangouts']>;
 }
 
 interface Common extends Tracked {
   settings: Settings;
   urges: Urge[];
-  habits: Result<HabitService['withCounts']>;
-  routines: Result<RoutineService['getAll']>;
-  logs: Result<RoutineService['logs']>;
-  friends: Result<FriendService['getActive']>;
-  goals: Result<GoalService['getAll']>['goals'];
-  todos: Result<GoalService['getAll']>['todos'];
-  guide: Result<GuideService['getAll']>;
+  habits: ResultOf<HabitService['withCounts']>;
+  routines: ResultOf<RoutineService['getAll']>;
+  logs: ResultOf<RoutineService['logs']>;
+  friends: ResultOf<FriendService['getActive']>;
+  goals: ResultOf<GoalService['getAll']>['goals'];
+  todos: ResultOf<GoalService['getAll']>['todos'];
+  guide: ResultOf<GuideService['getAll']>;
   /** Then nothing about sport may go to an AI */
   hasStrava: boolean;
 }
 
-export interface PlanningData extends Common, Result<ScheduleService['taken']> {
+export interface PlanningData
+  extends Common, ResultOf<ScheduleService['taken']> {
   /** The days to plan */
   from: string;
   to: string;
@@ -58,14 +56,14 @@ export interface PlanningData extends Common, Result<ScheduleService['taken']> {
   /** From when on there's a look back */
   start: string;
   lately: ReturnType<typeof howItGoes>;
-  facts: Result<InsightService['facts']>['days'];
-  dayPlans: Result<CheckinService['getDayPlans']>;
+  facts: ResultOf<InsightService['facts']>['days'];
+  dayPlans: ResultOf<CheckinService['getDayPlans']>;
   /** Planned on the days before today */
-  before: Result<PlannerService['getOwn']>;
+  before: ResultOf<PlannerService['getOwn']>;
   /** On the days to plan, without what's planned again */
-  items: Result<PlannerService['getRange']>['items'];
-  events: Result<PlannerService['getRange']>['events'];
-  anchorDays: Result<PlannerService['getRange']>['anchorDays'];
+  items: ResultOf<PlannerService['getRange']>['items'];
+  events: ResultOf<PlannerService['getRange']>['events'];
+  anchorDays: ResultOf<PlannerService['getRange']>['anchorDays'];
   shifted: Shifted[];
 }
 
@@ -75,5 +73,5 @@ export interface ReportData extends Common {
   week: string;
   end: string;
   /** In that week */
-  planned: Result<PlannerService['getOwn']>;
+  planned: ResultOf<PlannerService['getOwn']>;
 }
