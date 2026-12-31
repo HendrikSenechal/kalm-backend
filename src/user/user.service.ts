@@ -9,7 +9,9 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import { DEFAULT_SETTINGS, type Settings, user } from '../drizzle/schema';
+import { DEFAULT_SETTINGS } from '../drizzle/default-settings';
+import { user } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import { type AiConfig } from '../config/configuration';
 import { DEFAULT_CALENDAR_COLOR } from '../common/enums';
 import { AuthService } from '../auth/auth.service';

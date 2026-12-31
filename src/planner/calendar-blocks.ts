@@ -1,4 +1,4 @@
-import { type CalendarBlock } from '../drizzle/schema';
+import { type CalendarBlock } from '../drizzle/schema.types';
 import { addDays, fromMinutes, toMinutes } from '../common/dates';
 
 /** From and until when, as 'YYYY-MM-DD HH:MM' on the clock here. */

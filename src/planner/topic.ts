@@ -1,5 +1,5 @@
 import { type PlanGroup, type PlannerTopic } from '../common/enums';
-import { type Area } from '../drizzle/schema';
+import { type Area } from '../drizzle/schema.types';
 
 /** The names something in the planner can be about. */
 export interface Known {

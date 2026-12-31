@@ -1,5 +1,5 @@
 import { type PlannerTopic } from '../common/enums';
-import { type Slot } from '../drizzle/schema';
+import { type Slot } from '../drizzle/schema.types';
 import { fromMinutes, toMinutes } from '../common/dates';
 
 // How the rest of a planned day makes room when something changes. The app

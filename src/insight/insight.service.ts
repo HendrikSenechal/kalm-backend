@@ -17,7 +17,7 @@ import { RoutineService } from '../routine/routine.service';
 import { UserService } from '../user/user.service';
 import { WorkoutService } from '../workout/workout.service';
 import { goalLines } from './goal-lines';
-import { type Rhythm, type Settings } from '../drizzle/schema';
+import { type Rhythm, type Settings } from '../drizzle/schema.types';
 import {
   consistencyScore,
   type DayFacts,

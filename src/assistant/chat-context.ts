@@ -1,6 +1,6 @@
 import { type CheckinService } from '../checkin/checkin.service';
 import { addDays, dayRange, formatDay, weekStart } from '../common/dates';
-import { type ChatData, type Settings } from '../drizzle/schema';
+import { type ChatData, type Settings } from '../drizzle/schema.types';
 import { type GoalService } from '../goal/goal.service';
 import { missedInARow, weekProgress } from '../habit/habit.rules';
 import { type HabitService } from '../habit/habit.service';

@@ -12,7 +12,8 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import { type ChatAction, chatMessage, type Proposal } from '../drizzle/schema';
+import { chatMessage } from '../drizzle/schema';
+import { type ChatAction, type Proposal } from '../drizzle/schema.types';
 import { addDays, localNow, today, weekStart } from '../common/dates';
 import { CheckinService } from '../checkin/checkin.service';
 import { GoalService } from '../goal/goal.service';

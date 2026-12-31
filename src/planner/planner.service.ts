@@ -18,9 +18,8 @@ import {
   plannerItem,
   todo,
   user,
-  type Area,
-  type Slot,
 } from '../drizzle/schema';
+import { type Area, type Slot } from '../drizzle/schema.types';
 import { addDays, fromMinutes, today, toMinutes } from '../common/dates';
 import { type CalendarColor, DEFAULT_CALENDAR_COLOR } from '../common/enums';
 import { assertFound } from '../common/found';

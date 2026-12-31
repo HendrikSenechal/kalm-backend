@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/mysql2';
 import * as mysql from 'mysql2/promise';
 import * as argon2 from 'argon2';
 import { eq, sql } from 'drizzle-orm';
+import { DEFAULT_SETTINGS } from './default-settings';
 import * as schema from './schema';
 
 // Creates the account for SEED_EMAIL / SEED_PASSWORD from the env file, or
@@ -46,7 +47,7 @@ async function main() {
         email,
         name: SEED_NAME || email.split('@')[0],
         password: hash,
-        settings: schema.DEFAULT_SETTINGS,
+        settings: DEFAULT_SETTINGS,
       });
       console.log('Account created');
     }

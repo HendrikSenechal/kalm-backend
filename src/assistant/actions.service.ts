@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { addDays, today } from '../common/dates';
-import { type ChatAction, type ChatStep } from '../drizzle/schema';
+import { type ChatAction, type ChatStep } from '../drizzle/schema.types';
 import { PlannerService } from '../planner/planner.service';
 import { isKind, Look, Remove, TOOLS } from './actions.kinds';
 import { describeAction } from './actions.rules';

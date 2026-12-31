@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { type ChatAction, type ChatStep } from '../drizzle/schema';
+import { type ChatAction, type ChatStep } from '../drizzle/schema.types';
 import { localNow, today } from '../common/dates';
 import { toDto } from '../lib/validation';
 import {

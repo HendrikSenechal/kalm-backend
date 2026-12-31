@@ -1,7 +1,7 @@
 import { type PlannerTopic } from '../common/enums';
 import { addDays, dayRange, daysBetween, formatDay } from '../common/dates';
 import { isSameSport, sportMinutes } from '../common/sport';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import { type ToSee } from '../friend/friend.rules';
 import {
   type Counts,

@@ -1,5 +1,5 @@
 import { dayRange, daysBetween, hoursBetween } from '../common/dates';
-import { type Rhythm } from '../drizzle/schema';
+import { type Rhythm } from '../drizzle/schema.types';
 import {
   type Counts,
   type HabitPlan,

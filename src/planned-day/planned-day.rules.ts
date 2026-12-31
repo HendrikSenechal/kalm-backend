@@ -5,7 +5,7 @@ import {
   type PlannedState,
   type Settings,
   type Slot,
-} from '../drizzle/schema';
+} from '../drizzle/schema.types';
 import { type GoalService } from '../goal/goal.service';
 import { isPaused } from '../habit/habit.rules';
 import { anchorsOn } from '../planner/anchors';

@@ -32,7 +32,7 @@ import {
 } from '../common/enums';
 import { IsDay, IsTime, OptionalText, Text } from '../common/validators';
 import { AddCalendarDto } from '../planner/planner.dto';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 
 const Nullable = () => ValidateIf((_, value) => value !== null);
 

@@ -1,5 +1,5 @@
 import { formatDay } from '../common/dates';
-import { type AboutMe } from '../drizzle/schema';
+import { type AboutMe } from '../drizzle/schema.types';
 
 /** What they told about themselves in the settings, for an AI to know. */
 export function aboutThem(

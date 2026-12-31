@@ -1,4 +1,4 @@
-import { type CalendarBlock } from '../drizzle/schema';
+import { type CalendarBlock } from '../drizzle/schema.types';
 import { blocksAround } from './calendar-blocks';
 import { parseCalendar } from './calendar.parse';
 

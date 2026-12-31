@@ -1,5 +1,5 @@
 import { type Frequency } from '../common/enums';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import {
   addDays,
   dayRange,

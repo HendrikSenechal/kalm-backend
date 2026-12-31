@@ -1,4 +1,4 @@
-import { type Area } from '../drizzle/schema';
+import { type Area } from '../drizzle/schema.types';
 import { addDays } from '../common/dates';
 import { type GoalTerm, takesLonger } from '../common/enums';
 

@@ -1,4 +1,4 @@
-import { type Rhythm } from '../drizzle/schema';
+import { type Rhythm } from '../drizzle/schema.types';
 import { clockDistance } from '../common/dates';
 
 // Patterns in your own data. They're only links, not causes, and only told

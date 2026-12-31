@@ -1,5 +1,5 @@
 import type { TimeOfDay } from '../common/enums';
-import type { RoutineStep } from '../drizzle/schema';
+import type { RoutineStep } from '../drizzle/schema.types';
 
 /** The webapp asks for last night's score, or that there is none. */
 const SLEEP: RoutineStep = {

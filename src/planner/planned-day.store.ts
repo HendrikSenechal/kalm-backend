@@ -4,11 +4,8 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import {
-  type PlannedChange,
-  plannedDay,
-  type PlannedState,
-} from '../drizzle/schema';
+import { plannedDay } from '../drizzle/schema';
+import { type PlannedChange, type PlannedState } from '../drizzle/schema.types';
 
 const EVER = '9999-12-31';
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, dayRange, localNow, onDay } from '../common/dates';
-import { type MovedRoutine } from '../drizzle/schema';
+import { type MovedRoutine } from '../drizzle/schema.types';
 import { rhythmFor } from '../insight/insight.service';
 import { anchorsOn } from '../planner/anchors';
 import { PlannerService } from '../planner/planner.service';

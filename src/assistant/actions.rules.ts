@@ -1,4 +1,4 @@
-import { type ChatAction, type ChatStep } from '../drizzle/schema';
+import { type ChatAction, type ChatStep } from '../drizzle/schema.types';
 import { formatDay } from '../common/dates';
 import { type KindName } from './actions.kinds';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PLANNER_TOPICS, type PlannerTopic } from '../common/enums';
-import { type ChatAction } from '../drizzle/schema';
+import { type ChatAction } from '../drizzle/schema.types';
 import {
   addDays,
   DAY_PATTERN,

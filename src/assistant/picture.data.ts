@@ -1,5 +1,5 @@
 import { type CheckinService } from '../checkin/checkin.service';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import { type FriendService } from '../friend/friend.service';
 import { type GoalService } from '../goal/goal.service';
 import { type GuideService } from '../guide/guide.service';

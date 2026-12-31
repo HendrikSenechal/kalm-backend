@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import { addDays, localNow, weekStart } from '../common/dates';
 import { isLow, toneFor } from '../assistant/tone';
 import { CheckinService } from '../checkin/checkin.service';

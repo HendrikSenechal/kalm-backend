@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type Settings } from '../drizzle/schema';
+import { type Settings } from '../drizzle/schema.types';
 import { addDays, fromMinutes, isWeekend, toMinutes } from '../common/dates';
 
 // After a restart, a reminder of up to half an hour ago still goes out

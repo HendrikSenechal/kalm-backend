@@ -1,13 +1,13 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type z } from 'zod';
 import { type GuideSource } from '../common/enums';
+import { type chatMessage } from '../drizzle/schema';
 import {
   type ChatData,
-  type chatMessage,
   type GuideStep,
   type Proposal,
   type Suggestion,
-} from '../drizzle/schema';
+} from '../drizzle/schema.types';
 import { matchGuide } from '../guide/guide.match';
 import { type GuideService } from '../guide/guide.service';
 import { type ResultOf } from '../types/result-of';

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { type z } from 'zod';
 import { today } from '../common/dates';
-import { type ChatAction, type MovedRoutine } from '../drizzle/schema';
+import { type ChatAction, type MovedRoutine } from '../drizzle/schema.types';
 import { toDto } from '../lib/validation';
 import { PlannedDayStore } from '../planner/planned-day.store';
 import { SavePlannerItemDto } from '../planner/planner.dto';

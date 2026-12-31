@@ -1,4 +1,4 @@
-import { type AdviceStep } from '../drizzle/schema';
+import { type AdviceStep } from '../drizzle/schema.types';
 import {
   addDays,
   TIME_PATTERN,

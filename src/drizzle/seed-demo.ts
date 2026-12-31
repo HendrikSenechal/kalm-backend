@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/mysql2';
 import * as mysql from 'mysql2/promise';
 import { eq } from 'drizzle-orm';
+import { DEFAULT_SETTINGS } from './default-settings';
 import * as schema from './schema';
 import { type MealKind } from '../common/enums';
 import { addDays, today, weekday, weekStart } from '../common/dates';
@@ -51,7 +52,7 @@ async function main() {
       .update(schema.user)
       .set({
         settings: {
-          ...schema.DEFAULT_SETTINGS,
+          ...DEFAULT_SETTINGS,
           targets: {
             kcal: 2400,
             protein: 130,

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '../drizzle/schema';
+import { DEFAULT_SETTINGS } from '../drizzle/default-settings';
 import { suggest, type WeekInput } from './suggestion.rules';
 
 // A Wednesday, in a week from Monday 28 December

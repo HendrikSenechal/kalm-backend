@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { type Calendar, type CalendarBlock } from '../drizzle/schema';
+import { type Calendar, type CalendarBlock } from '../drizzle/schema.types';
 import { addDays, today } from '../common/dates';
 import { blocksAround } from './calendar-blocks';
 import { parseCalendar } from './calendar.parse';

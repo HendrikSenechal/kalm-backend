@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '../drizzle/schema';
+import { DEFAULT_SETTINGS } from '../drizzle/default-settings';
 import { aboutThem } from './about-them';
 
 const { aboutMe: nothing } = DEFAULT_SETTINGS;

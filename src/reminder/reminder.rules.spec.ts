@@ -1,5 +1,6 @@
 import { addDays, clockDistance } from '../common/dates';
-import { DEFAULT_SETTINGS, type Settings } from '../drizzle/schema';
+import { DEFAULT_SETTINGS } from '../drizzle/default-settings';
+import { type Settings } from '../drizzle/schema.types';
 import { checkupTime, isTime, movedAlong, windDownNow } from './reminder.rules';
 
 const settings: Settings = {

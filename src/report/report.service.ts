@@ -10,7 +10,8 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import { type Advice, type ReportData, weeklyReport } from '../drizzle/schema';
+import { weeklyReport } from '../drizzle/schema';
+import { type Advice, type ReportData } from '../drizzle/schema.types';
 import {
   addDays,
   dayRange,
