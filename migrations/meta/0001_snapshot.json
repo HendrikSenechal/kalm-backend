@@ -1,0 +1,2444 @@
+{
+  "version": "5",
+  "dialect": "mysql",
+  "id": "d963dbeb-a734-483e-8041-85e8596aa070",
+  "prevId": "08741e1c-1487-497c-bd6e-ed4124f03ad9",
+  "tables": {
+    "chat_message": {
+      "name": "chat_message",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ROLE": {
+          "name": "ROLE",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "CONTENT": {
+          "name": "CONTENT",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DATA": {
+          "name": "DATA",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {
+        "idx_chat_message_user": {
+          "name": "idx_chat_message_user",
+          "columns": [
+            "USER_ID",
+            "ID"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chat_message_USER_ID_user_ID_fk": {
+          "name": "chat_message_USER_ID_user_ID_fk",
+          "tableFrom": "chat_message",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "chat_message_ID": {
+          "name": "chat_message_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "checkin": {
+      "name": "checkin",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME": {
+          "name": "TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "MOMENT": {
+          "name": "MOMENT",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "MOOD": {
+          "name": "MOOD",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ENERGY": {
+          "name": "ENERGY",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "TAGS": {
+          "name": "TAGS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NOTE": {
+          "name": "NOTE",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_checkin_user_day": {
+          "name": "idx_checkin_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "checkin_USER_ID_user_ID_fk": {
+          "name": "checkin_USER_ID_user_ID_fk",
+          "tableFrom": "checkin",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "checkin_ID": {
+          "name": "checkin_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "commitment": {
+      "name": "commitment",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TEXT": {
+          "name": "TEXT",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME": {
+          "name": "TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "STATUS": {
+          "name": "STATUS",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "NOTE": {
+          "name": "NOTE",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_commitment_user_day": {
+          "name": "idx_commitment_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "commitment_USER_ID_user_ID_fk": {
+          "name": "commitment_USER_ID_user_ID_fk",
+          "tableFrom": "commitment",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "commitment_ID": {
+          "name": "commitment_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "day_plan": {
+      "name": "day_plan",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "PRIORITIES": {
+          "name": "PRIORITIES",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "REVIEW": {
+          "name": "REVIEW",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "day_plan_USER_ID_user_ID_fk": {
+          "name": "day_plan_USER_ID_user_ID_fk",
+          "tableFrom": "day_plan",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "day_plan_ID": {
+          "name": "day_plan_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_day_plan_user_day": {
+          "name": "idx_day_plan_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "friend": {
+      "name": "friend",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NAME": {
+          "name": "NAME",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "GROUP_NAME": {
+          "name": "GROUP_NAME",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "EVERY_DAYS": {
+          "name": "EVERY_DAYS",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "BIRTHDAY": {
+          "name": "BIRTHDAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "NOTES": {
+          "name": "NOTES",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "friend_USER_ID_user_ID_fk": {
+          "name": "friend_USER_ID_user_ID_fk",
+          "tableFrom": "friend",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "friend_ID": {
+          "name": "friend_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "guide_entry": {
+      "name": "guide_entry",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TYPE": {
+          "name": "TYPE",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TITLE": {
+          "name": "TITLE",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "BODY": {
+          "name": "BODY",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "STEPS": {
+          "name": "STEPS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TAGS": {
+          "name": "TAGS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "SOURCE": {
+          "name": "SOURCE",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "SOURCE_URL": {
+          "name": "SOURCE_URL",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guide_entry_USER_ID_user_ID_fk": {
+          "name": "guide_entry_USER_ID_user_ID_fk",
+          "tableFrom": "guide_entry",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "guide_entry_ID": {
+          "name": "guide_entry_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "guide_use": {
+      "name": "guide_use",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ENTRY_ID": {
+          "name": "ENTRY_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "FEELING": {
+          "name": "FEELING",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "HELPED": {
+          "name": "HELPED",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_guide_use_entry": {
+          "name": "idx_guide_use_entry",
+          "columns": [
+            "ENTRY_ID"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "guide_use_USER_ID_user_ID_fk": {
+          "name": "guide_use_USER_ID_user_ID_fk",
+          "tableFrom": "guide_use",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "guide_use_ENTRY_ID_guide_entry_ID_fk": {
+          "name": "guide_use_ENTRY_ID_guide_entry_ID_fk",
+          "tableFrom": "guide_use",
+          "tableTo": "guide_entry",
+          "columnsFrom": [
+            "ENTRY_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "guide_use_ID": {
+          "name": "guide_use_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "habit": {
+      "name": "habit",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NAME": {
+          "name": "NAME",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ICON": {
+          "name": "ICON",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME_OF_DAY": {
+          "name": "TIME_OF_DAY",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "FREQUENCY": {
+          "name": "FREQUENCY",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "WEEKDAYS": {
+          "name": "WEEKDAYS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "EVERY": {
+          "name": "EVERY",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "START_DAY": {
+          "name": "START_DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TARGET": {
+          "name": "TARGET",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "UNIT": {
+          "name": "UNIT",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "REMINDER_TIME": {
+          "name": "REMINDER_TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "SPORT": {
+          "name": "SPORT",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ROUTINE_ID": {
+          "name": "ROUTINE_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ARCHIVED": {
+          "name": "ARCHIVED",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "habit_USER_ID_user_ID_fk": {
+          "name": "habit_USER_ID_user_ID_fk",
+          "tableFrom": "habit",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "habit_ROUTINE_ID_routine_ID_fk": {
+          "name": "habit_ROUTINE_ID_routine_ID_fk",
+          "tableFrom": "habit",
+          "tableTo": "routine",
+          "columnsFrom": [
+            "ROUTINE_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "habit_ID": {
+          "name": "habit_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "habit_log": {
+      "name": "habit_log",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "HABIT_ID": {
+          "name": "HABIT_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "COUNT": {
+          "name": "COUNT",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_habit_log_user_day": {
+          "name": "idx_habit_log_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "habit_log_USER_ID_user_ID_fk": {
+          "name": "habit_log_USER_ID_user_ID_fk",
+          "tableFrom": "habit_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "habit_log_HABIT_ID_habit_ID_fk": {
+          "name": "habit_log_HABIT_ID_habit_ID_fk",
+          "tableFrom": "habit_log",
+          "tableTo": "habit",
+          "columnsFrom": [
+            "HABIT_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "habit_log_ID": {
+          "name": "habit_log_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_habit_log_day": {
+          "name": "idx_habit_log_day",
+          "columns": [
+            "HABIT_ID",
+            "DAY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "hangout": {
+      "name": "hangout",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KIND": {
+          "name": "KIND",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ACTIVITY": {
+          "name": "ACTIVITY",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FEELING": {
+          "name": "FEELING",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "NOTE": {
+          "name": "NOTE",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_hangout_user_day": {
+          "name": "idx_hangout_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "hangout_USER_ID_user_ID_fk": {
+          "name": "hangout_USER_ID_user_ID_fk",
+          "tableFrom": "hangout",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hangout_ID": {
+          "name": "hangout_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "hangout_friend": {
+      "name": "hangout_friend",
+      "columns": {
+        "HANGOUT_ID": {
+          "name": "HANGOUT_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "FRIEND_ID": {
+          "name": "FRIEND_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "hangout_friend_HANGOUT_ID_hangout_ID_fk": {
+          "name": "hangout_friend_HANGOUT_ID_hangout_ID_fk",
+          "tableFrom": "hangout_friend",
+          "tableTo": "hangout",
+          "columnsFrom": [
+            "HANGOUT_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hangout_friend_FRIEND_ID_friend_ID_fk": {
+          "name": "hangout_friend_FRIEND_ID_friend_ID_fk",
+          "tableFrom": "hangout_friend",
+          "tableTo": "friend",
+          "columnsFrom": [
+            "FRIEND_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hangout_friend_HANGOUT_ID_FRIEND_ID_pk": {
+          "name": "hangout_friend_HANGOUT_ID_FRIEND_ID_pk",
+          "columns": [
+            "HANGOUT_ID",
+            "FRIEND_ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "meal": {
+      "name": "meal",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME": {
+          "name": "TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KIND": {
+          "name": "KIND",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DESCRIPTION": {
+          "name": "DESCRIPTION",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KCAL": {
+          "name": "KCAL",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "PROTEIN": {
+          "name": "PROTEIN",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "CARBS": {
+          "name": "CARBS",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FAT": {
+          "name": "FAT",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "HUNGER_BEFORE": {
+          "name": "HUNGER_BEFORE",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FULLNESS_AFTER": {
+          "name": "FULLNESS_AFTER",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ENERGY_AFTER": {
+          "name": "ENERGY_AFTER",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "MOOD_AFTER": {
+          "name": "MOOD_AFTER",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "CONTEXT": {
+          "name": "CONTEXT",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "RUSHED": {
+          "name": "RUSHED",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "idx_meal_user_day": {
+          "name": "idx_meal_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meal_USER_ID_user_ID_fk": {
+          "name": "meal_USER_ID_user_ID_fk",
+          "tableFrom": "meal",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meal_ID": {
+          "name": "meal_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "notification": {
+      "name": "notification",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TYPE": {
+          "name": "TYPE",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NOTIFICATION_KEY": {
+          "name": "NOTIFICATION_KEY",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TITLE": {
+          "name": "TITLE",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "BODY": {
+          "name": "BODY",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "PATH": {
+          "name": "PATH",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "READ": {
+          "name": "READ",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {
+        "idx_notification_user_day": {
+          "name": "idx_notification_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "notification_USER_ID_user_ID_fk": {
+          "name": "notification_USER_ID_user_ID_fk",
+          "tableFrom": "notification",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "notification_ID": {
+          "name": "notification_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_notification_key": {
+          "name": "idx_notification_key",
+          "columns": [
+            "USER_ID",
+            "NOTIFICATION_KEY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "planner_item": {
+      "name": "planner_item",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TITLE": {
+          "name": "TITLE",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "START_TIME": {
+          "name": "START_TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "END_TIME": {
+          "name": "END_TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "NOTES": {
+          "name": "NOTES",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "DONE": {
+          "name": "DONE",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "idx_planner_user_day": {
+          "name": "idx_planner_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "planner_item_USER_ID_user_ID_fk": {
+          "name": "planner_item_USER_ID_user_ID_fk",
+          "tableFrom": "planner_item",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "planner_item_ID": {
+          "name": "planner_item_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "push_subscription": {
+      "name": "push_subscription",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ENDPOINT": {
+          "name": "ENDPOINT",
+          "type": "varchar(700)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "P256DH": {
+          "name": "P256DH",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "AUTH": {
+          "name": "AUTH",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "push_subscription_USER_ID_user_ID_fk": {
+          "name": "push_subscription_USER_ID_user_ID_fk",
+          "tableFrom": "push_subscription",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "push_subscription_ID": {
+          "name": "push_subscription_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "push_subscription_ENDPOINT_unique": {
+          "name": "push_subscription_ENDPOINT_unique",
+          "columns": [
+            "ENDPOINT"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "quit": {
+      "name": "quit",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NAME": {
+          "name": "NAME",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "START_DAY": {
+          "name": "START_DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "REASON": {
+          "name": "REASON",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "PLAN": {
+          "name": "PLAN",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ON_TODAY": {
+          "name": "ON_TODAY",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "ARCHIVED": {
+          "name": "ARCHIVED",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "quit_USER_ID_user_ID_fk": {
+          "name": "quit_USER_ID_user_ID_fk",
+          "tableFrom": "quit",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quit_ID": {
+          "name": "quit_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "quit_log": {
+      "name": "quit_log",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "QUIT_ID": {
+          "name": "QUIT_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KIND": {
+          "name": "KIND",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME": {
+          "name": "TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "STRENGTH": {
+          "name": "STRENGTH",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "TRIGGERS": {
+          "name": "TRIGGERS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NOTE": {
+          "name": "NOTE",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_quit_log_quit_day": {
+          "name": "idx_quit_log_quit_day",
+          "columns": [
+            "QUIT_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "quit_log_USER_ID_user_ID_fk": {
+          "name": "quit_log_USER_ID_user_ID_fk",
+          "tableFrom": "quit_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "quit_log_QUIT_ID_quit_ID_fk": {
+          "name": "quit_log_QUIT_ID_quit_ID_fk",
+          "tableFrom": "quit_log",
+          "tableTo": "quit",
+          "columnsFrom": [
+            "QUIT_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quit_log_ID": {
+          "name": "quit_log_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "routine": {
+      "name": "routine",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NAME": {
+          "name": "NAME",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME_OF_DAY": {
+          "name": "TIME_OF_DAY",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "START_TIME": {
+          "name": "START_TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "STEPS": {
+          "name": "STEPS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "CREATED_AT": {
+          "name": "CREATED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "routine_USER_ID_user_ID_fk": {
+          "name": "routine_USER_ID_user_ID_fk",
+          "tableFrom": "routine",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "routine_ID": {
+          "name": "routine_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "routine_log": {
+      "name": "routine_log",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ROUTINE_ID": {
+          "name": "ROUTINE_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DONE": {
+          "name": "DONE",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "COMPLETED_AT": {
+          "name": "COMPLETED_AT",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "routine_log_USER_ID_user_ID_fk": {
+          "name": "routine_log_USER_ID_user_ID_fk",
+          "tableFrom": "routine_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "routine_log_ROUTINE_ID_routine_ID_fk": {
+          "name": "routine_log_ROUTINE_ID_routine_ID_fk",
+          "tableFrom": "routine_log",
+          "tableTo": "routine",
+          "columnsFrom": [
+            "ROUTINE_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "routine_log_ID": {
+          "name": "routine_log_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_routine_log_day": {
+          "name": "idx_routine_log_day",
+          "columns": [
+            "ROUTINE_ID",
+            "DAY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "saved_meal": {
+      "name": "saved_meal",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KIND": {
+          "name": "KIND",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DESCRIPTION": {
+          "name": "DESCRIPTION",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "KCAL": {
+          "name": "KCAL",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "PROTEIN": {
+          "name": "PROTEIN",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "CARBS": {
+          "name": "CARBS",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FAT": {
+          "name": "FAT",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "saved_meal_USER_ID_user_ID_fk": {
+          "name": "saved_meal_USER_ID_user_ID_fk",
+          "tableFrom": "saved_meal",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "saved_meal_ID": {
+          "name": "saved_meal_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "sleep": {
+      "name": "sleep",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "BEDTIME": {
+          "name": "BEDTIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "WAKE_TIME": {
+          "name": "WAKE_TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "SCORE": {
+          "name": "SCORE",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "RESTED": {
+          "name": "RESTED",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sleep_USER_ID_user_ID_fk": {
+          "name": "sleep_USER_ID_user_ID_fk",
+          "tableFrom": "sleep",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sleep_ID": {
+          "name": "sleep_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_sleep_user_day": {
+          "name": "idx_sleep_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "strava_account": {
+      "name": "strava_account",
+      "columns": {
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ACCESS_TOKEN": {
+          "name": "ACCESS_TOKEN",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "REFRESH_TOKEN": {
+          "name": "REFRESH_TOKEN",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "EXPIRES_AT": {
+          "name": "EXPIRES_AT",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "SYNCED_AT": {
+          "name": "SYNCED_AT",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "strava_account_USER_ID_user_ID_fk": {
+          "name": "strava_account_USER_ID_user_ID_fk",
+          "tableFrom": "strava_account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "strava_account_USER_ID": {
+          "name": "strava_account_USER_ID",
+          "columns": [
+            "USER_ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "ACTIVE": {
+          "name": "ACTIVE",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "EMAIL": {
+          "name": "EMAIL",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "NAME": {
+          "name": "NAME",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "PASSWORD": {
+          "name": "PASSWORD",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TOKEN_VERSION": {
+          "name": "TOKEN_VERSION",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "COLOR_MODE": {
+          "name": "COLOR_MODE",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'system'"
+        },
+        "CALENDAR_TOKEN": {
+          "name": "CALENDAR_TOKEN",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "SETTINGS": {
+          "name": "SETTINGS",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "user_ID": {
+          "name": "user_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_user_email_unique": {
+          "name": "idx_user_email_unique",
+          "columns": [
+            "EMAIL"
+          ]
+        },
+        "idx_user_calendar_token_unique": {
+          "name": "idx_user_calendar_token_unique",
+          "columns": [
+            "CALENDAR_TOKEN"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "water": {
+      "name": "water",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ML": {
+          "name": "ML",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "water_USER_ID_user_ID_fk": {
+          "name": "water_USER_ID_user_ID_fk",
+          "tableFrom": "water",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "water_ID": {
+          "name": "water_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_water_user_day": {
+          "name": "idx_water_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "workout": {
+      "name": "workout",
+      "columns": {
+        "ID": {
+          "name": "ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "USER_ID": {
+          "name": "USER_ID",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TYPE": {
+          "name": "TYPE",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DAY": {
+          "name": "DAY",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "TIME": {
+          "name": "TIME",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "MINUTES": {
+          "name": "MINUTES",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "DISTANCE_KM": {
+          "name": "DISTANCE_KM",
+          "type": "decimal(6,2)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "INTENSITY": {
+          "name": "INTENSITY",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FEELING_BEFORE": {
+          "name": "FEELING_BEFORE",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FEELING_AFTER": {
+          "name": "FEELING_AFTER",
+          "type": "tinyint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "FOOTBALL_KIND": {
+          "name": "FOOTBALL_KIND",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "NOTES": {
+          "name": "NOTES",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "STRAVA_ID": {
+          "name": "STRAVA_ID",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "HEART_RATE": {
+          "name": "HEART_RATE",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ELEVATION": {
+          "name": "ELEVATION",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_workout_user_day": {
+          "name": "idx_workout_user_day",
+          "columns": [
+            "USER_ID",
+            "DAY"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "workout_USER_ID_user_ID_fk": {
+          "name": "workout_USER_ID_user_ID_fk",
+          "tableFrom": "workout",
+          "tableTo": "user",
+          "columnsFrom": [
+            "USER_ID"
+          ],
+          "columnsTo": [
+            "ID"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "workout_ID": {
+          "name": "workout_ID",
+          "columns": [
+            "ID"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "idx_workout_strava": {
+          "name": "idx_workout_strava",
+          "columns": [
+            "USER_ID",
+            "STRAVA_ID"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    }
+  },
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "tables": {},
+    "indexes": {}
+  }
+}

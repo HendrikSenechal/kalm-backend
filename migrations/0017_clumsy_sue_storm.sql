@@ -1,0 +1,1 @@
+ALTER TABLE `friend` ADD `PHOTO` varchar(100);

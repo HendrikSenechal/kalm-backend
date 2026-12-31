@@ -1,0 +1,1 @@
+ALTER TABLE `idea` ADD `LIST` varchar(10) DEFAULT 'ideas' NOT NULL;

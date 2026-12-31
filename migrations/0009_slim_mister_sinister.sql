@@ -1,0 +1,1 @@
+ALTER TABLE `idea` ADD `CATEGORY` varchar(50);

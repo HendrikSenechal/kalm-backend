@@ -1,0 +1,1 @@
+ALTER TABLE `friend` ADD `WITH_GROUP` tinyint DEFAULT 0 NOT NULL;

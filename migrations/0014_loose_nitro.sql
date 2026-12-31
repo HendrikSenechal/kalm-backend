@@ -1,0 +1,1 @@
+ALTER TABLE `todo` ADD `TERM` varchar(6);

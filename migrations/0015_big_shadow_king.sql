@@ -1,0 +1,1 @@
+ALTER TABLE `friend` ADD `INACTIVE` tinyint DEFAULT 0 NOT NULL;

@@ -1,0 +1,15 @@
+/dist
+/node_modules
+/release
+/coverage
+*.tsbuildinfo
+*.log
+.DS_Store
+.idea
+.vscode/*
+# Never in git, except the empty example
+.env*
+!.env.example
+
+# Photos, without a bucket
+/uploads

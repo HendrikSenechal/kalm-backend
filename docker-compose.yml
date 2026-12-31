@@ -1,0 +1,21 @@
+services:
+  # The local database: its own container and port, next to the other sites'
+  mysql:
+    image: mysql:8.4
+    ports:
+      - '127.0.0.1:3307:3306'
+    environment:
+      MYSQL_DATABASE: kalm-dev
+      MYSQL_USER: devusr
+      MYSQL_PASSWORD: devpwd123
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysql', '-h127.0.0.1', '-udevusr', '-pdevpwd123', 'kalm-dev', '-e', 'select 1']
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+volumes:
+  mysql_data:

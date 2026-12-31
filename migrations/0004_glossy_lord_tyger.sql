@@ -1,0 +1,1 @@
+ALTER TABLE `planner_item` ADD `TOPIC` varchar(10);
