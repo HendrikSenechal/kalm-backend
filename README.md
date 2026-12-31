@@ -35,7 +35,7 @@ one. Your sign-in is `SEED_EMAIL` and `SEED_PASSWORD` there.
 | `R2_*` | Photos are kept in the folder `uploads` instead of a Cloudflare R2 bucket. |
 
 What the assistant can change is in `src/assistant/actions.kinds.ts`; it does so with the
-services and DTOs of the app's own screens (`actions.service.ts`). Every change can be undone in
+services and DTOs of the app's own screens (`kinds.service.ts`). Every change can be undone in
 the chat, and deleting waits for a tap. A new part of the app needs a kind there too.
 
 What goes to the AI (Claude, or else Gemini and Groq) is in `src/assistant/assistant.prompt.ts`, and what its tools read. Strava workouts are left

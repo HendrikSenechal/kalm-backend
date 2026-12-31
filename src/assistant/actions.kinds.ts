@@ -20,7 +20,7 @@ import {
 import { PlanDays, Range } from './plan-days';
 
 // What the assistant can change. The shapes only tell it what there is; the
-// real checks are the DTOs of the app's own screens (actions.service.ts).
+// real checks are the DTOs of the app's own screens (kinds.service.ts).
 
 const Day = z.string().describe('YYYY-MM-DD');
 const Time = z.string().describe('HH:MM');
