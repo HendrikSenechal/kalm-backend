@@ -1,22 +1,28 @@
 import { type CheckinService } from '../checkin/checkin.service';
 import { addDays, dayRange, formatDay, weekStart } from '../common/dates';
-import { type ChatData, type Settings } from '../drizzle/schema.types';
+import { type Settings } from '../drizzle/schema.types';
+import { type FriendService } from '../friend/friend.service';
 import { type GoalService } from '../goal/goal.service';
 import { missedInARow, weekProgress } from '../habit/habit.rules';
 import { type HabitService } from '../habit/habit.service';
 import { type InsightService } from '../insight/insight.service';
+import { type IdeaService } from '../idea/idea.service';
 import { type PlannerService } from '../planner/planner.service';
 import { type QuitService } from '../quit/quit.service';
+import { type RoutineService } from '../routine/routine.service';
 import { type ResultOf } from '../types/result-of';
-import { aboutThem } from './about-them';
+import { aboutThem } from '../planning/about-them';
 import { type Guide } from './answers';
-import { type howItGoes } from './how-it-goes';
+import { type ChatRow } from './chat.store';
+import { type howItGoes } from '../planning/how-it-goes';
 
 // What the assistant gets to see while chatting. Nothing from Strava (its API
 // agreement): with workouts from there, neither the habits they complete
 
 const MOST_GOALS = 30;
 const MOST_TODOS = 40;
+// Of a method: enough to choose by, the app shows the rest
+const GUIDE_LENGTH = 160;
 
 type Goals = ResultOf<GoalService['getCurrent']>;
 
@@ -35,9 +41,10 @@ export const namedDaysFrom = (from: string, to: string) =>
     .join(', ');
 
 /** What it did earlier in the conversation. */
-export const changesIn = (history: { data: ChatData }[]) =>
-  history.flatMap(({ data }) =>
-    (data.actions ?? []).map(({ title, state, step }) => ({
+export const changesIn = (history: Pick<ChatRow, 'id' | 'data'>[]) =>
+  history.flatMap(({ id, data }) =>
+    (data.actions ?? []).map(({ title, state, step }, index) => ({
+      ref: `${id}-${index}`,
       title,
       state,
       ...(step && { what: step.kind, key: step.key }),
@@ -58,11 +65,12 @@ export const guideBook = (guide: Guide) =>
     id,
     type,
     title,
-    body,
-    steps: steps.map((step) => step.text),
+    body: body?.slice(0, GUIDE_LENGTH),
+    // What to do then: that's what a trigger is about
+    steps: type === 'trigger' ? steps.map((step) => step.text) : null,
     tags,
     helped: helped === null ? null : Math.round(helped * 10) / 10,
-    uses,
+    uses: uses || null,
   }));
 
 export const habitsThisWeek = (
@@ -74,13 +82,16 @@ export const habitsThisWeek = (
   habits
     .filter(({ sport }) => !(hasStrava && sport))
     .map((habit) => {
-      const { id, name, frequency, counts } = habit;
+      const { id, name, frequency, counts, routineId, target } = habit;
       const week = weekStart(day);
       const { done, goal } = weekProgress(habit, counts, pauses, week, day);
       return {
         id,
         name,
         thisWeek: `${done} of ${goal}`,
+        today: `${counts[day] ?? 0} of ${target}`,
+        // Done by finishing it, so there's nothing else to tick off
+        byRoutine: routineId,
         // Days it was due, or weeks for a number of times a week
         skippedIn: frequency === 'weekly' ? 'weeks' : 'days',
         skippedInARow: missedInARow(habit, counts, pauses, addDays(day, -1)),
@@ -133,7 +144,10 @@ export const recently = ({
     : {}),
   habits,
   patterns: patterns.map((pattern) => pattern.text),
-  planned: planned.map(({ notes: _, ...item }) => item),
+  planned: planned.map(({ notes: _, done, ...item }) => ({
+    ...item,
+    done: done || null,
+  })),
   areas,
   goals: openGoals(goals),
   todos: openTodos(todos),
@@ -163,6 +177,35 @@ const openGoals = (goals: Goals['goals']) =>
       why: row.why?.slice(0, 200),
       steps: `${row.stepsDone} of ${row.steps} done`,
     }));
+
+/** Today so far, and what there is to tick off or change on it. */
+export const todaySoFar = (
+  routines: ResultOf<RoutineService['getFor']>,
+  logs: ResultOf<RoutineService['logs']>,
+  water: { ml: number }[],
+) => ({
+  waterMl: water[0]?.ml ?? 0,
+  routines: routines.map(({ id, name, startTime, steps }) => {
+    const done = logs.find(({ routineId }) => routineId === id)?.done ?? [];
+    return {
+      id,
+      name,
+      at: startTime,
+      done: `${done.length} of ${steps.length}`,
+    };
+  }),
+});
+
+/** What things are called, with the ids to use them. */
+export const namesOf = (
+  friends: ResultOf<FriendService['getNames']>,
+  lists: ResultOf<IdeaService['getOwnLists']>,
+  { rhythm }: Settings,
+) => ({
+  friends,
+  lists: lists.map(({ id, name }) => ({ id, name })),
+  meals: rhythm.anchors,
+});
 
 /** Most important first. */
 const openTodos = (todos: Goals['todos']) =>

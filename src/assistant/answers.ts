@@ -11,7 +11,7 @@ import {
 import { matchGuide } from '../guide/guide.match';
 import { type GuideService } from '../guide/guide.service';
 import { type ResultOf } from '../types/result-of';
-import { type Attachment, toBlock } from './ai.service';
+import { type Attachment, toBlock } from '../ai/ai.service';
 import { type Proposals, type Reply } from './assistant.prompt';
 import { CRISIS_REPLY } from './crisis';
 

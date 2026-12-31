@@ -14,7 +14,7 @@ import {
   type ServiceState,
   type ServiceStatusDto,
 } from '../status/status.dto';
-import { FreeModels, type RunTool } from './free-models';
+import { FreeModels, type RunTool, type Tools } from './free-models';
 
 const TIMEOUT_MS = 90_000;
 // How often it may use tools for one message
@@ -91,6 +91,11 @@ export class AiService {
     return this.client !== null || this.free.ready;
   }
 
+  /** Whether it can search trusted sites: only Claude can keep to those. */
+  get canLookUp(): boolean {
+    return this.client !== null;
+  }
+
   /** An answer in the shape of `schema`; null when the model declines. */
   async ask<T extends z.ZodType>(
     schema: T,
@@ -125,7 +130,7 @@ export class AiService {
     schema: T,
     system: string,
     messages: Anthropic.MessageParam[],
-    tools: Anthropic.Tool[],
+    tools: Tools,
     run: RunTool,
   ): Promise<z.infer<T> | null> {
     if (!this.client && this.free.ready) {
@@ -146,7 +151,7 @@ export class AiService {
             },
           ],
           messages: turns,
-          tools,
+          tools: openOnes(tools),
           output_config: { effort: 'low', format: zodOutputFormat(schema) },
         });
         if (response.stop_reason === 'refusal') return null;
@@ -284,6 +289,11 @@ export class AiService {
     }
   }
 }
+
+const openOnes = ({ all, open }: Tools) => {
+  const names = new Set(open());
+  return all.filter(({ name }) => names.has(name));
+};
 
 const CHECK_OPTIONS = { timeout: 10_000, maxRetries: 0 };
 

@@ -42,7 +42,8 @@ function toTime([hour, minutes, unit]: Found, other?: string): string | null {
   return `${String(value).padStart(2, '0')}:${minutes ?? '00'}`;
 }
 
-function findDay(text: string, now: string): [string, RegExp] | null {
+/** The day that's named, and the words for it. */
+export function findDay(text: string, now: string): [string, RegExp] | null {
   const words: [RegExp, number][] = [
     [/\b(?:the )?day after tomorrow\b|\bovermorgen\b/i, 2],
     [/\btomorrow\b|(?<!'s )\bmorgen\b/i, 1],
@@ -62,6 +63,16 @@ function findDay(text: string, now: string): [string, RegExp] | null {
     }
   }
   return null;
+}
+
+// It may be about more than a moment in the planner
+const MORE =
+  /\b(?:remind|remember|herinner\w*|onthou\w*|goal|doel|habit|gewoonte|delete|change|routine|because|since|want|omdat|then|dan|also|ook|so that|zodat|if|when|als|until|till|tot)\b/i;
+
+/** Whether the planner is all it takes, so no AI is needed for it. */
+export function isPlain(message: string): boolean {
+  const plan = quickPlan(message);
+  return plan !== null && !/\d/.test(plan.title) && !MORE.test(plan.title);
 }
 
 /**

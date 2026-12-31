@@ -2,30 +2,15 @@ import {
   BadRequestException,
   Injectable,
   Logger,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
 import type Anthropic from '@anthropic-ai/sdk';
 import { type z } from 'zod';
-import {
-  type DatabaseProvider,
-  InjectDrizzle,
-} from '../drizzle/drizzle.provider';
-import { chatMessage } from '../drizzle/schema';
-import { type ChatAction, type Proposal } from '../drizzle/schema.types';
-import { addDays, localNow, today, weekStart } from '../common/dates';
-import { CheckinService } from '../checkin/checkin.service';
-import { GoalService } from '../goal/goal.service';
+import { AiService, type Attachment } from '../ai/ai.service';
+import { formatDay } from '../common/dates';
+import { type Proposal } from '../drizzle/schema.types';
 import { GuideService } from '../guide/guide.service';
-import { HabitService } from '../habit/habit.service';
-import { InsightService } from '../insight/insight.service';
-import { PlannerService } from '../planner/planner.service';
-import { QuitService } from '../quit/quit.service';
-import { UserService } from '../user/user.service';
 import { ActionsService } from './actions.service';
-import { KindsService } from './kinds.service';
-import { PictureService } from './picture.service';
 import {
   type Answer,
   CRISIS,
@@ -37,29 +22,25 @@ import {
   toSuggestions,
 } from './answers';
 import {
-  changesIn,
-  guideBook,
-  habitsThisWeek,
-  namedDaysFrom,
-  recently,
-  whoTheyAre,
-} from './chat-context';
-import { quickPlan } from './quick-plan';
-import { AiService, type Attachment } from './ai.service';
-import {
   PROPOSE_PROMPT,
   Proposals,
   Reply,
   systemPrompt,
 } from './assistant.prompt';
+import { type ChatRow, ChatStore } from './chat.store';
+import { ContextService } from './context.service';
 import { looksLikeCrisis } from './crisis';
-import { toneFor } from './tone';
+import { DAYS } from './day-planner.service';
+import { planRange } from './plan-range';
+import { isPlain, quickPlan } from './quick-plan';
+import { groupsFor, openTools, TOOLS } from './tools';
+import { type Turn } from './turn';
 
 const LISTED = 100;
 // How much of the conversation the assistant remembers
 const HISTORY = 20;
-const RECENT_DAYS = 7;
-const COMING_DAYS = 14;
+// So "a bit later" still is about the days it just planned
+const SAME_SUBJECT = 6;
 // Messages in which it may have planned what's still ahead
 const PLANNED_IN = 300;
 
@@ -67,83 +48,52 @@ interface UploadedAttachment extends Attachment {
   originalname: string;
 }
 
-type History = Awaited<ReturnType<AssistantService['getRows']>>;
+/** A message on its way to the AI. */
+interface Question {
+  turn: Turn;
+  system: string;
+  messages: Anthropic.MessageParam[];
+  guide: Guide;
+  file?: UploadedAttachment;
+}
 
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
 
   constructor(
-    @InjectDrizzle() private readonly db: DatabaseProvider,
+    private readonly chat: ChatStore,
     private readonly ai: AiService,
-    private readonly users: UserService,
     private readonly guide: GuideService,
-    private readonly insight: InsightService,
-    private readonly checkins: CheckinService,
-    private readonly goals: GoalService,
-    private readonly quits: QuitService,
-    private readonly planner: PlannerService,
-    private readonly habits: HabitService,
+    private readonly context: ContextService,
     private readonly actions: ActionsService,
-    private readonly kinds: KindsService,
-    private readonly picture: PictureService,
   ) {}
 
   async getMessages(userId: number, limit = LISTED) {
-    return (await this.getRows(userId, limit)).map(toMessage);
-  }
-
-  private async getRows(userId: number, limit: number) {
-    const rows = await this.db
-      .select()
-      .from(chatMessage)
-      .where(eq(chatMessage.userId, userId))
-      .orderBy(desc(chatMessage.id))
-      .limit(limit);
-    return rows.reverse();
+    return (await this.chat.getLast(userId, limit)).map(toMessage);
   }
 
   /** Undoes something it did, or deletes what it asked about. */
   async tap(userId: number, id: number, index: number) {
-    const [row] = await this.db
-      .select()
-      .from(chatMessage)
-      .where(and(eq(chatMessage.id, id), eq(chatMessage.userId, userId)));
-    const action = row?.data.actions?.[index];
-    if (!action?.step) throw new NotFoundException('Nothing to do there');
-    await this.actions.step(userId, action.step);
-    const { step: _, ...rest } = action;
-    const actions = row.data.actions!.with(index, {
-      ...rest,
-      state: action.state === 'asked' ? 'deleted' : 'undone',
-      step: null,
-    });
-    const data = { ...row.data, actions };
-    await this.db
-      .update(chatMessage)
-      .set({ data })
-      .where(eq(chatMessage.id, id));
-    return toMessage({ ...row, data });
+    return toMessage(await this.actions.tap(userId, id, index));
   }
 
-  async clear(userId: number): Promise<void> {
-    await this.db.delete(chatMessage).where(eq(chatMessage.userId, userId));
+  clear(userId: number): Promise<void> {
+    return this.chat.clear(userId);
   }
 
   /** Your message and the answer to it. */
   async send(userId: number, text: string, file?: UploadedAttachment) {
     if (!text && !file) throw new BadRequestException('Say something first');
-    const history = await this.getRows(userId, HISTORY);
-    await this.db.insert(chatMessage).values({
+    const before = await this.chat.getLast(userId, PLANNED_IN);
+    await this.chat.add(
       userId,
-      role: 'user',
-      content: text,
-      data: file ? { attachment: file.originalname.slice(0, 200) } : {},
-    });
-    const { content, data } = await this.answer(userId, text, history, file);
-    await this.db
-      .insert(chatMessage)
-      .values({ userId, role: 'assistant', content, data });
+      'user',
+      text,
+      file ? { attachment: file.originalname.slice(0, 200) } : {},
+    );
+    const { content, data } = await this.answer(userId, text, before, file);
+    await this.chat.add(userId, 'assistant', content, data);
     return { items: await this.getMessages(userId, 2) };
   }
 
@@ -169,133 +119,124 @@ export class AssistantService {
   private async answer(
     userId: number,
     text: string,
-    history: History,
+    before: ChatRow[],
     file?: UploadedAttachment,
   ): Promise<Answer> {
     // First, and without AI: whatever else happens, this is never missed
     if (looksLikeCrisis(text)) return CRISIS;
 
+    const turn: Turn = {
+      userId,
+      asked: text,
+      actions: [],
+      earlier: before.flatMap(({ data }) => data.actions ?? []),
+      open: new Set(groupsFor(text)),
+    };
+    // Plain enough to do at once
+    const quick = file || !isPlain(text) ? null : await this.planQuickly(turn);
+    if (quick) return quick;
+
     const guide = await this.guide.getAll(userId);
     if (!this.ai.ready) {
-      return (
-        (await this.planWithoutAi(userId, text)) ??
-        fromGuide(text, guide, 'no-key')
-      );
+      return (await this.planQuickly(turn)) ?? fromGuide(text, guide, 'no-key');
     }
-    // Filled while it works, so nothing it did goes unseen when it fails
-    const actions: ChatAction[] = [];
+    let question: Question | null = null;
     try {
-      const answer = await this.askAi(
-        userId,
-        text,
-        history,
-        guide,
-        actions,
-        file,
-      );
+      question = await this.prepare(turn, before.slice(-HISTORY), guide, file);
+      const answer = await this.askAi(question);
       if (answer) return answer;
-      if (!actions.length) return fromGuide(text, guide, 'declined');
+      if (!turn.actions.length) return fromGuide(text, guide, 'declined');
     } catch (error) {
       // Only its name: a wrong answer may be quoted in the message
       this.logger.warn(
         `No answer: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
-      if (!actions.length) {
+      if (!turn.actions.length) {
         return (
-          (await this.planWithoutAi(userId, text)) ??
-          fromGuide(text, guide, 'failed')
+          (await this.planQuickly(turn)) ?? fromGuide(text, guide, 'failed')
         );
       }
-      const told = await this.tellWhatIsDone(
-        userId,
-        text,
-        history,
-        guide,
-        actions,
-      );
+      const told = question && (await this.tellWhatIsDone(question));
       if (told) return told;
     }
     return {
       content: 'I got this far, but could not finish. Have a look:',
-      data: { actions },
+      data: { actions: turn.actions },
     };
   }
 
-  // It did what you asked but stopped before saying so: another one can
-  private async tellWhatIsDone(
-    userId: number,
-    text: string,
-    history: History,
-    guide: Guide,
-    actions: ChatAction[],
-  ): Promise<Answer | null> {
-    const system = await this.system(userId, guide, history);
-    const done = actions.map(({ label, title, detail, lines }) => ({
-      label,
-      title,
-      detail,
-      lines,
-    }));
-    const reply = await this.ai
-      .ask(
-        Reply,
-        `${system}\nYou have no tools now. This is what you already did for their last message, and all of it: ${JSON.stringify(done)}. Only answer them about it; lookUp is null.`,
-        [{ role: 'user', content: text || 'See the file.' }],
-      )
-      .catch(() => null);
-    if (!reply) return null;
-    if (reply.crisis) return { ...CRISIS, data: { ...CRISIS.data, actions } };
-    return { content: reply.reply.slice(0, 10000), data: { actions } };
-  }
-
-  /** "Tomorrow between 13u and 16u I want to..." also works without a key. */
-  private async planWithoutAi(
-    userId: number,
-    text: string,
-  ): Promise<Answer | null> {
-    const plan = quickPlan(text);
+  /** "Tomorrow between 13u and 16u I want to..." needs no AI. */
+  private async planQuickly(turn: Turn): Promise<Answer | null> {
+    const plan = quickPlan(turn.asked);
     if (!plan) return null;
-    const action = await this.kinds.save(userId, 'plan', plan);
-    return { content: "It's in your planner.", data: { actions: [action] } };
+    const overlaps = await this.actions.plan(turn, plan);
+    const { day, startTime, endTime } = plan;
+    const when = `${formatDay(day)}, ${startTime}${endTime ? ` to ${endTime}` : ''}`;
+    return {
+      content: [
+        `It's in your planner: ${when}.`,
+        overlaps.length && `At the same time: ${overlaps.join('; ')}.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      data: { actions: turn.actions },
+    };
   }
 
-  private async askAi(
-    userId: number,
-    text: string,
-    history: History,
+  /** Everything the AI gets with a message. */
+  private async prepare(
+    turn: Turn,
+    history: ChatRow[],
     guide: Guide,
-    actions: ChatAction[],
     file?: UploadedAttachment,
-  ): Promise<Answer | null> {
-    const system = await this.system(userId, guide, history);
+  ): Promise<Question> {
+    const justPlanned = history
+      .slice(-SAME_SUBJECT)
+      .some(({ data }) =>
+        data.actions?.some(({ step }) => step?.kind === DAYS),
+      );
+    const range = planRange(turn.asked);
+    if (range || justPlanned) turn.open.add('planning');
+
+    const context = await this.context.forChat(turn.userId, guide, history);
+    let system = systemPrompt(context, turn.open.has('planning'));
+    if (range) {
+      // It would ask for this first
+      const { content, isError } = await this.actions.run(
+        turn,
+        'know_them',
+        range,
+      );
+      if (!isError) {
+        system += `\n<known from="${range.from}" to="${range.to}">\n${content}\n</known>\nThat is what know_them gives for the days they ask for: go on with plan_days.`;
+      }
+    }
     const messages: Anthropic.MessageParam[] = [
       ...history
         .filter(({ content }) => content)
         .map(({ role, content }) => ({ role, content })),
-      { role: 'user', content: toContent(text || 'See the file.', file) },
+      {
+        role: 'user',
+        content: toContent(turn.asked || 'See the file.', file),
+      },
     ];
     // The conversation has to start with you
     while (messages[0].role === 'assistant') messages.shift();
+    return { turn, system, messages, guide, file };
+  }
 
-    // Further back than the conversation it gets: what it planned stays its own
-    const earlier = (await this.getRows(userId, PLANNED_IN)).flatMap(
-      ({ data }) => data.actions ?? [],
-    );
+  private async askAi(question: Question): Promise<Answer | null> {
+    const { turn, system, messages, guide, file } = question;
+    const { actions } = turn;
     const first = await this.ai.askWithTools(
       Reply,
       system,
       messages,
-      this.actions.tools as Anthropic.Tool[],
-      (name, input) =>
-        this.actions.run(userId, name, input, actions, earlier, text),
+      { all: TOOLS, open: () => openTools(turn.open) },
+      (name, input) => this.actions.run(turn, name, input),
     );
     if (!first) return null;
-    const { reply, urls } = await this.lookFurther(
-      first,
-      system,
-      messages,
-      actions,
-    );
+    const { reply, urls } = await this.lookFurther(first, question);
     if (reply.crisis) {
       return actions.length
         ? { ...CRISIS, data: { ...CRISIS.data, actions } }
@@ -315,14 +256,14 @@ export class AssistantService {
   /** Looking it up is extra: without it the first answer still stands. */
   private async lookFurther(
     first: z.infer<typeof Reply>,
-    system: string,
-    messages: Anthropic.MessageParam[],
-    actions: ChatAction[],
+    { turn, system, messages }: Question,
   ): Promise<{ reply: z.infer<typeof Reply>; urls: string[] }> {
-    if (first.crisis || !first.lookUp) return { reply: first, urls: [] };
+    if (first.crisis || !first.lookUp || !this.ai.canLookUp) {
+      return { reply: first, urls: [] };
+    }
     const found = await this.ai.lookUp(first.lookUp).catch(() => null);
     if (!found?.text || !found.urls.length) return { reply: first, urls: [] };
-    const done = actions.map(({ label, title }) => `${label} ${title}`);
+    const done = turn.actions.map(({ label, title }) => `${label} ${title}`);
     const second = await this.ai
       .ask(
         Reply,
@@ -333,66 +274,26 @@ export class AssistantService {
     return { reply: second ?? first, urls: found.urls };
   }
 
-  /** The instructions, with what it gets to see of them. */
-  private async system(
-    userId: number,
-    guide: Guide,
-    history: History,
-  ): Promise<string> {
-    const day = today();
-    const from = addDays(day, 1 - RECENT_DAYS);
-    const until = addDays(day, COMING_DAYS);
-    const week = weekStart(day);
-    const [
-      { name, settings },
-      moods,
-      nights,
-      facts,
-      patterns,
-      allHabits,
-      planned,
-      goals,
-      quits,
-      lastMood,
-      lately,
-    ] = await Promise.all([
-      this.users.getProfile(userId),
-      this.checkins.getRange(userId, from, day),
-      this.checkins.getSleep(userId, from, day),
-      this.insight.facts(userId, from, day),
-      this.insight.insights(userId, true),
-      this.habits.withCounts(userId, addDays(week, -37), addDays(week, 6)),
-      this.planner.getOwn(userId, day, until),
-      this.goals.getCurrent(userId),
-      this.quits.getActive(userId, day),
-      this.checkins.lastMood(userId),
-      this.picture.lately(userId),
-    ]);
-    const habits = habitsThisWeek(allHabits, settings, day, facts.hasStrava);
-    const skipped = Math.max(0, ...habits.map((habit) => habit.skippedInARow));
-    return systemPrompt({
-      now: localNow(),
-      days: namedDaysFrom(day, until),
-      changes: changesIn(history),
-      name,
-      about: whoTheyAre(settings, day),
-      // Firmer is no help in a hard week
-      tone:
-        lately.state === 'struggling'
-          ? 'gentle'
-          : toneFor(skipped, lastMood, settings.maxTone),
-      guide: guideBook(guide),
-      recent: recently({
-        lately,
-        moods,
-        nights,
-        facts,
-        habits,
-        patterns,
-        planned,
-        goals,
-        quits,
-      }),
-    });
+  // It did what you asked but stopped before saying so: another one can
+  private async tellWhatIsDone({
+    turn: { asked, actions },
+    system,
+  }: Question): Promise<Answer | null> {
+    const done = actions.map(({ label, title, detail, lines }) => ({
+      label,
+      title,
+      detail,
+      lines,
+    }));
+    const reply = await this.ai
+      .ask(
+        Reply,
+        `${system}\nYou have no tools now. This is what you already did for their last message, and all of it: ${JSON.stringify(done)}. Only answer them about it; lookUp is null.`,
+        [{ role: 'user', content: asked || 'See the file.' }],
+      )
+      .catch(() => null);
+    if (!reply) return null;
+    if (reply.crisis) return { ...CRISIS, data: { ...CRISIS.data, actions } };
+    return { content: reply.reply.slice(0, 10000), data: { actions } };
   }
 }

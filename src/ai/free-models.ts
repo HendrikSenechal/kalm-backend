@@ -19,6 +19,7 @@ import {
 import { z } from 'zod';
 import { type AiConfig } from '../config/configuration';
 import { type ServiceState, type ServiceStatusDto } from '../status/status.dto';
+import { attempts } from './attempts';
 import { fillGaps } from './fill-gaps';
 
 type ProviderOptions = NonNullable<
@@ -30,10 +31,14 @@ const ANSWER_MS = 75_000;
 const REST_MS = 2 * 60_000;
 const CHECK_MS = 10_000;
 // These change nothing, so another model can start over after them
-const READING = new Set(['look', 'know_them']);
+const READING = new Set(['look', 'know_them', 'more_tools']);
 const TOOL_STEPS = 10;
 // A whole week in the planner is one long answer
-const MAX_OUTPUT_TOKENS = 8192;
+const GEMINI_OUTPUT = 8192;
+// It counts against what Groq takes in a minute, used or not
+const GROQ_OUTPUT = 2500;
+const WITHOUT_TOOLS =
+  "\nYour tools don't work right now: you can't look at, save, change or plan anything in the app. When that's what they ask, say so and that they can try again in a few minutes; never say it's done. You can still talk and suggest from the guide book.";
 
 interface FreeModel {
   name: string;
@@ -42,11 +47,22 @@ interface FreeModel {
   providerOptions: ProviderOptions;
   // Photos and PDFs
   sees: boolean;
+  // Its free tier has no room for them
+  usesTools: boolean;
+  maxOutputTokens: number;
   // For one step. The next model is the retry, but the last one is asked again:
   // Groq takes little a minute, and says how long to wait
   stepMs: number;
   maxRetries: number;
 }
+
+/** All there are, and the names of those it can use now: more can open. */
+export interface Tools {
+  all: Anthropic.Tool[];
+  open: () => string[];
+}
+
+const NO_TOOLS: Tools = { all: [], open: () => [] };
 
 export type RunTool = (
   name: string,
@@ -78,6 +94,8 @@ export class FreeModels {
           google: { thinkingConfig: { thinkingLevel: 'low' } },
         },
         sees: true,
+        usesTools: true,
+        maxOutputTokens: GEMINI_OUTPUT,
         stepMs: 20_000,
         maxRetries: 0,
       })),
@@ -87,7 +105,9 @@ export class FreeModels {
         model: groq(name),
         providerOptions: { groq: { reasoningEffort: 'low' } },
         sees: false,
-        stepMs: 45_000,
+        usesTools: false,
+        maxOutputTokens: GROQ_OUTPUT,
+        stepMs: 25_000,
         maxRetries: 1,
       })),
     ];
@@ -105,7 +125,7 @@ export class FreeModels {
     schema: T,
     system: string,
     messages: Anthropic.MessageParam[],
-    tools: Anthropic.Tool[] = [],
+    tools: Tools = NO_TOOLS,
     run?: RunTool,
   ): Promise<z.infer<T>> {
     const turns = messages.map(toModelMessage);
@@ -116,18 +136,23 @@ export class FreeModels {
     const usable = this.models
       .filter(({ sees }) => sees || !hasFile)
       .sort((a, b) => Number(this.rests(a)) - Number(this.rests(b)));
-    let limited = false;
-    // A tool used the wrong way is often right the second time
-    const again = new Set<FreeModel>();
-    for (const model of twice(usable, again)) {
+    const hasTools = tools.all.length > 0;
+    const fits = ({ usesTools }: FreeModel) => usesTools || !hasTools;
+    const failed = new Map<FreeModel, ServiceState>();
+    const order = attempts(
+      usable.filter(fits),
+      usable.filter((model) => !fits(model)),
+      failed,
+    );
+    for (const model of order) {
       let changed = false;
       try {
         const answer = await this.converse(
           model,
           schema,
-          system,
+          fits(model) ? system : system + WITHOUT_TOOLS,
           turns,
-          tools,
+          fits(model) ? tools : NO_TOOLS,
           async (name, input) => {
             const result = await run!(name, input);
             if (!READING.has(name) && !result.isError) changed = true;
@@ -138,8 +163,7 @@ export class FreeModels {
         return answer;
       } catch (error) {
         const { status } = classify(error);
-        limited ||= status === 'limit';
-        if (status === 'error') again.add(model);
+        failed.set(model, status);
         this.remember(model, status);
         // Not the message: what you wrote may be quoted in it
         this.logger.warn(`${model.name}: ${status}`);
@@ -150,7 +174,7 @@ export class FreeModels {
     throw new ServiceUnavailableException(
       hasFile && !usable.length
         ? 'Photos and files need a Gemini or Claude key'
-        : limited
+        : [...failed.values()].includes('limit')
           ? 'The free AIs are at their limit. Try again in a minute.'
           : 'The free AIs could not answer just now',
     );
@@ -213,11 +237,11 @@ export class FreeModels {
   }
 
   private async converse<T extends z.ZodType>(
-    { model, providerOptions, stepMs, maxRetries }: FreeModel,
+    { model, providerOptions, maxOutputTokens, stepMs, maxRetries }: FreeModel,
     schema: T,
     system: string,
     messages: ModelMessage[],
-    tools: Anthropic.Tool[],
+    { all, open }: Tools,
     run: RunTool,
   ): Promise<z.infer<T>> {
     let answer: { value: z.infer<T> } | null = null;
@@ -226,7 +250,7 @@ export class FreeModels {
     const { $schema: _SCHEMA, ...shape } = z.toJSONSchema(schema);
 
     const set: ToolSet = Object.fromEntries(
-      tools.map(({ name, description, input_schema }) => [
+      all.map(({ name, description, input_schema }) => [
         name,
         tool({
           description,
@@ -270,9 +294,9 @@ export class FreeModels {
       // Said before it saw what came of the rest: once more
       prepareStep: () => {
         answer = null;
-        return {};
+        return { activeTools: [...open(), 'answer'] };
       },
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      maxOutputTokens,
       providerOptions,
       maxRetries,
       timeout: { totalMs: ANSWER_MS, stepMs },
@@ -280,14 +304,6 @@ export class FreeModels {
     const said = answer as { value: z.infer<T> } | null;
     if (!said) throw new Error('No answer');
     return said.value;
-  }
-}
-
-/** Each once, and right after it once more when it's in `again`. */
-function* twice<T>(all: T[], again: Set<T>) {
-  for (const one of all) {
-    yield one;
-    if (again.has(one)) yield one;
   }
 }
 

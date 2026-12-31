@@ -19,6 +19,6 @@ import { RoutineModule } from '../routine/routine.module';
     PlannedDayStore,
     CalendarReaderService,
   ],
-  exports: [PlannerService, PlannedDayStore],
+  exports: [PlannerService, PlannedDayStore, CalendarService],
 })
 export class PlannerModule {}

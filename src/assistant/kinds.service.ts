@@ -19,7 +19,7 @@ import { FriendService } from '../friend/friend.service';
 import { SaveGoalDto, SaveTodoDto } from '../goal/goal.dto';
 import { termFor } from '../goal/goal.rules';
 import { GoalService } from '../goal/goal.service';
-import { SaveGuideEntryDto } from '../guide/guide.dto';
+import { SaveGuideEntryDto, UseGuideEntryDto } from '../guide/guide.dto';
 import { GuideService } from '../guide/guide.service';
 import { LogHabitDto, SaveHabitDto } from '../habit/habit.dto';
 import { HabitService } from '../habit/habit.service';
@@ -28,9 +28,14 @@ import { type ListKey } from '../common/enums';
 import { SaveJournalDto } from '../journal/journal.dto';
 import { JournalService } from '../journal/journal.service';
 import { IdeaService } from '../idea/idea.service';
-import { SaveMealDto, WaterDto } from '../meal/meal.dto';
+import { SaveFavouriteDto, SaveMealDto, WaterDto } from '../meal/meal.dto';
 import { MealService } from '../meal/meal.service';
-import { SavePlannerItemDto } from '../planner/planner.dto';
+import { CalendarService } from '../planner/calendar.service';
+import {
+  AnchorTimeDto,
+  CalendarColorDto,
+  SavePlannerItemDto,
+} from '../planner/planner.dto';
 import { PlannedDayStore } from '../planner/planned-day.store';
 import { PlannerService } from '../planner/planner.service';
 import { SaveQuitDto, SaveQuitLogDto } from '../quit/quit.dto';
@@ -45,7 +50,7 @@ import { SettingsDto, UpdateProfileDto } from '../user/user.dto';
 import { UserService } from '../user/user.service';
 import { SaveWorkoutDto } from '../workout/workout.dto';
 import { WorkoutService } from '../workout/workout.service';
-import { type KindName, KINDS } from './actions.kinds';
+import { isKind, type KindName, kindShape } from './actions.kinds';
 import { changed, describeAction, merge } from './actions.rules';
 
 export const EVER = ['1000-01-01', '9999-12-31'] as const;
@@ -62,6 +67,8 @@ interface Kind {
   list(userId: number, from: string, to: string): Promise<object[]>;
   /** One as it is now; for what has an id, found in `list` when left out. */
   read?(userId: number, key: Key): Promise<Values | null>;
+  /** What is meant with the short way to say it (`short` in actions.kinds.ts). */
+  spellOut?(userId: number, key: Key, short: Values): Promise<Values>;
   /** Checked like its own screen's form; the id when it's new. */
   save(userId: number, key: Key, values: Values): Promise<unknown>;
   remove?(userId: number, id: number, key: Key): Promise<void>;
@@ -77,6 +84,7 @@ interface Kind {
 export class KindsService {
   constructor(
     private readonly planner: PlannerService,
+    private readonly calendars: CalendarService,
     private readonly plannedDays: PlannedDayStore,
     private readonly habits: HabitService,
     private readonly routines: RoutineService,
@@ -109,12 +117,22 @@ export class KindsService {
     kind: KindName,
     input: unknown,
   ): Promise<ChatAction> {
-    const { key: keyShape, shape } = KINDS[kind];
+    const { key: keyShape, shape, short = {} } = kindShape(kind);
     const key = z.object(keyShape as z.ZodRawShape).parse(input) as Key;
     // Unknown fields are refused by the DTO, so it hears about them
-    const change = Object.fromEntries(
-      Object.entries(input as Values).filter(([name]) => !(name in keyShape)),
+    const said = Object.entries(input as Values).filter(
+      ([name]) => !(name in keyShape),
     );
+    const change = Object.fromEntries(
+      said.filter(([name]) => !(name in short)),
+    );
+    if (said.length > Object.keys(change).length) {
+      const values = z.object(short).partial().parse(input);
+      Object.assign(
+        change,
+        await this.kinds[kind].spellOut!(userId, key, values),
+      );
+    }
     if (!Object.keys(change).length) {
       throw new BadRequestException('Say what to save');
     }
@@ -129,7 +147,7 @@ export class KindsService {
     return {
       ...describeAction(
         kind,
-        { ...before, ...values },
+        { ...before, ...values, ...(isNew && (made as Values)) },
         old ? changed(old, change) : change,
         isNew,
         key,
@@ -145,20 +163,28 @@ export class KindsService {
     };
   }
 
-  /** Back to how it was. */
-  async restore(
-    userId: number,
-    kind: KindName,
-    key: Key,
-    values: Values,
-  ): Promise<void> {
-    await this.kinds[kind].save(userId, key, values);
-  }
-
+  /** One, or several at once. */
   async remove(userId: number, name: KindName, key: Key): Promise<void> {
     const kind = this.kinds[name];
-    if (!kind.remove || !key.id) throw new NotFoundException('No such item');
-    await kind.remove(userId, key.id, key);
+    const ids = key.ids ?? (key.id ? [key.id] : []);
+    if (!kind.remove || !ids.length) {
+      throw new NotFoundException('No such item');
+    }
+    for (const id of ids) {
+      try {
+        await kind.remove(userId, id, key);
+      } catch (error) {
+        // Of several, one can be gone already
+        if (!key.ids || !(error instanceof NotFoundException)) throw error;
+      }
+    }
+  }
+
+  /** Undoes a change, or deletes what waited for a tap. */
+  async step(userId: number, { kind, key, values }: ChatStep): Promise<void> {
+    if (!isKind(kind)) throw new NotFoundException('Nothing to do there');
+    if (values) await this.kinds[kind].save(userId, key, values);
+    else await this.remove(userId, kind, key);
   }
 
   private readonly kinds: Record<KindName, Kind> = {
@@ -290,6 +316,25 @@ export class KindsService {
         else await this.plannedDays.unmark(userId, checkDay(day));
       },
     },
+    meal_time: {
+      list: (userId, from, to) => this.planner.getAnchorDays(userId, from, to),
+      read: async (userId, { name, day }) => {
+        const found = await this.anchorName(userId, name!);
+        if (!found) return null;
+        const days = await this.planner.getAnchorDays(userId, day!, day!);
+        const moved = days.find((one) => one.name === found);
+        return { name: found, startTime: moved?.startTime ?? null };
+      },
+      save: async (userId, { name, day }, values) =>
+        this.planner.moveAnchor(
+          userId,
+          await toDto(AnchorTimeDto, {
+            ...values,
+            name: (await this.anchorName(userId, name!)) ?? name,
+            day,
+          }),
+        ),
+    },
     routine_time: {
       list: (userId, from, to) => this.routines.getDays(userId, from, to),
       read: async (userId, { routineId, day }) => {
@@ -331,6 +376,11 @@ export class KindsService {
         const logs = await this.routines.logs(userId, day!, day!);
         const log = logs.find((row) => row.routineId === routineId);
         return { name: found.name, steps: found.steps, done: log?.done ?? [] };
+      },
+      spellOut: async (userId, { routineId }, { all }) => {
+        const routines = await this.routines.getAll(userId);
+        const steps = routines.find(({ id }) => id === routineId)?.steps ?? [];
+        return { done: all ? steps.map(({ id }) => id) : [] };
       },
       save: async (userId, { routineId, day }, values) =>
         this.routines.log(
@@ -400,10 +450,29 @@ export class KindsService {
       remove: (userId, id) => this.meals.remove(userId, id),
       defaults: () => ({ ...rightNow(), kind: 'snack', rushed: false }),
     },
+    favourite_meal: {
+      list: (userId) => this.meals.getFavourites(userId),
+      save: async (userId, { id }, values) => {
+        if (id) {
+          throw new BadRequestException(
+            'It can not be changed: delete it and add it again',
+          );
+        }
+        return this.meals.createFavourite(
+          userId,
+          await toDto(SaveFavouriteDto, values),
+        );
+      },
+      remove: (userId, id) => this.meals.removeFavourite(userId, id),
+    },
     water: {
       list: (userId, from, to) => this.meals.getWater(userId, from, to),
       read: async (userId, { day }) =>
         (await this.meals.getWater(userId, day!, day!))[0] ?? { ml: 0 },
+      spellOut: async (userId, { day }, { addMl }) => {
+        const [now] = await this.meals.getWater(userId, day!, day!);
+        return { ml: (now?.ml ?? 0) + Number(addMl) };
+      },
       save: async (userId, { day }, values) =>
         this.meals.saveWater(
           userId,
@@ -467,6 +536,18 @@ export class KindsService {
       remove: (userId, id) => this.guide.remove(userId, id),
       defaults: () => ({ type: 'method', steps: [], tags: [], source: 'me' }),
     },
+    guide_use: {
+      list: (userId) => this.guide.getUses(userId),
+      save: async (userId, { id }, { guideId, ...values }) => {
+        if (id) throw new BadRequestException('Undo it and save it again');
+        return this.guide.use(
+          userId,
+          Number(guideId),
+          await toDto(UseGuideEntryDto, values),
+        );
+      },
+      remove: (userId, id) => this.guide.removeUse(userId, id),
+    },
     letting_go: {
       list: (userId) => this.quits.getAll(userId),
       save: async (userId, { id }, values) => {
@@ -517,6 +598,23 @@ export class KindsService {
         );
       },
     },
+    calendar: {
+      list: async (userId) =>
+        (await this.users.getSettings(userId)).calendars.map(
+          // Without its secret link
+          ({ name, color }) => ({ name, color }),
+        ),
+      read: async (userId, { name }) => {
+        const found = await this.calendar(userId, name);
+        return found && { name: found.name, color: found.color };
+      },
+      save: async (userId, { name }, values) => {
+        const { color } = await toDto(CalendarColorDto, values);
+        const found = await this.calendar(userId, name);
+        if (!found) throw new NotFoundException('No such calendar');
+        await this.calendars.setColor(userId, found.id, color);
+      },
+    },
     profile: {
       list: async (userId) => [await this.readProfile(userId)],
       read: (userId) => this.readProfile(userId),
@@ -524,6 +622,17 @@ export class KindsService {
         this.users.update(userId, await toDto(UpdateProfileDto, values)),
     },
   };
+
+  private async calendar(userId: number, name?: string) {
+    const { calendars } = await this.users.getSettings(userId);
+    return calendars.find((one) => isSameName(one.name, name)) ?? null;
+  }
+
+  /** A fixed moment as it's called in the settings: "lunch" is "Lunch". */
+  private async anchorName(userId: number, name: string) {
+    const { rhythm } = await this.users.getSettings(userId);
+    return rhythm.anchors.find((one) => isSameName(one.name, name))?.name;
+  }
 
   // Without the secret links of the calendars, and where they live exactly
   private async readSettings(userId: number): Promise<Values> {
@@ -558,6 +667,9 @@ export class KindsService {
 
 const pick = (row: Values, names: string[]): Values =>
   Object.fromEntries(names.map((name) => [name, row[name] ?? null]));
+
+const isSameName = (one: string, other = '') =>
+  one.trim().toLowerCase() === other.trim().toLowerCase();
 
 const rightNow = () => {
   const [day, time] = localNow().split(' ');

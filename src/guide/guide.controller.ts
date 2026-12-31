@@ -57,11 +57,11 @@ export class GuideController {
   /** Used it: how much it helped, 1 to 5. */
   @Post(':id/uses')
   @HttpCode(204)
-  use(
+  async use(
     @CurrentUser() me: Session,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UseGuideEntryDto,
   ): Promise<void> {
-    return this.guide.use(me.id, id, dto);
+    await this.guide.use(me.id, id, dto);
   }
 }

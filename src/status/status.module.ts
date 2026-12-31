@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AiModule } from '../assistant/ai.module';
+import { AiModule } from '../ai/ai.module';
 import { DrizzleModule } from '../drizzle/drizzle.module';
 import { StatusController } from './status.controller';
 import { StatusService } from './status.service';

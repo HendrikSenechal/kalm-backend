@@ -212,7 +212,9 @@ export interface ChatStep {
     habitId?: number;
     routineId?: number;
     lettingGoId?: number;
-    // The planner items of a day planned at once
+    // What has no id: a fixed moment, or a calendar
+    name?: string;
+    // The planner items of a day planned at once, or several to delete
     ids?: number[];
   };
   values?: Record<string, unknown>;

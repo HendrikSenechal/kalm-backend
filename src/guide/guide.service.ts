@@ -67,19 +67,45 @@ export class GuideService {
     );
   }
 
-  async use(userId: number, id: number, dto: UseGuideEntryDto): Promise<void> {
+  getUses(userId: number) {
+    return this.db
+      .select({
+        id: guideUse.id,
+        guideId: guideUse.entryId,
+        day: guideUse.day,
+        feeling: guideUse.feeling,
+        helped: guideUse.helped,
+      })
+      .from(guideUse)
+      .where(eq(guideUse.userId, userId))
+      .orderBy(desc(guideUse.id));
+  }
+
+  async use(userId: number, id: number, dto: UseGuideEntryDto) {
     const [found] = await this.db
-      .select({ id: guideEntry.id })
+      .select({ title: guideEntry.title })
       .from(guideEntry)
       .where(and(eq(guideEntry.id, id), eq(guideEntry.userId, userId)));
     if (!found) throw new NotFoundException('No such entry');
-    await this.db.insert(guideUse).values({
-      userId,
-      entryId: id,
-      day: today(),
-      helped: dto.helped,
-      feeling: dto.feeling || null,
-    });
+    const [made] = await this.db
+      .insert(guideUse)
+      .values({
+        userId,
+        entryId: id,
+        day: today(),
+        helped: dto.helped,
+        feeling: dto.feeling || null,
+      })
+      .$returningId();
+    return { id: made.id, title: found.title };
+  }
+
+  async removeUse(userId: number, id: number): Promise<void> {
+    assertFound(
+      await this.db
+        .delete(guideUse)
+        .where(and(eq(guideUse.id, id), eq(guideUse.userId, userId))),
+    );
   }
 }
 

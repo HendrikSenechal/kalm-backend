@@ -36,9 +36,16 @@ one. Your sign-in is `SEED_EMAIL` and `SEED_PASSWORD` there.
 
 What the assistant can change is in `src/assistant/actions.kinds.ts`; it does so with the
 services and DTOs of the app's own screens (`kinds.service.ts`). Every change can be undone in
-the chat, and deleting waits for a tap. A new part of the app needs a kind there too.
+the chat, and deleting waits for a tap. A new part of the app needs a kind there too. The tools
+made from them are in `tools.ts`: the ones few messages need are only sent along when the
+message is about them, or when the AI asks for them.
 
-What goes to the AI (Claude, or else Gemini and Groq) is in `src/assistant/assistant.prompt.ts`, and what its tools read. Strava workouts are left
+The AI models themselves are in `src/ai`, and planning whole days in `src/planning`. What the
+app can work out itself never goes to an AI: simple sentences with a day and a time, which days
+"plan my week" means (`plan-range.ts`), and what overlaps (`overlaps.ts`).
+
+What goes to the AI (Claude, or else Gemini and Groq) is in `src/assistant/assistant.prompt.ts`
+and `context.service.ts`, and what its tools read. Strava workouts are left
 out, as Strava's API terms don't allow using them with AI. Words that point to
 a crisis are caught in `src/assistant/crisis.ts`, before any AI.
 

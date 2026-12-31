@@ -11,7 +11,7 @@ import {
 } from '../drizzle/drizzle.provider';
 import { meal, savedMeal, water } from '../drizzle/schema';
 import { assertFound } from '../common/found';
-import { AiService, type Attachment, toBlock } from '../assistant/ai.service';
+import { AiService, type Attachment, toBlock } from '../ai/ai.service';
 import { SaveFavouriteDto, SaveMealDto } from './meal.dto';
 
 const Estimate = z.object({

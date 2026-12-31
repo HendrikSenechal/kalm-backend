@@ -22,9 +22,9 @@ import {
   weekStart,
 } from '../common/dates';
 import { Repeating } from '../common/repeating';
-import { AiService } from '../assistant/ai.service';
+import { AiService } from '../ai/ai.service';
 import { looksLikeCrisis } from '../assistant/crisis';
-import { PictureService } from '../assistant/picture.service';
+import { PictureService } from '../planning/picture.service';
 import { isPaused } from '../habit/habit.rules';
 import { InsightService } from '../insight/insight.service';
 import { NotificationService } from '../notification/notification.service';
@@ -79,6 +79,16 @@ export class ReportService extends Repeating {
     return this.write(userId, week === 'this' ? start : addDays(start, -7));
   }
 
+  /** In the background, as it takes a while: a notification says it's there. */
+  async writeSoon(userId: number, week: 'this' | 'last'): Promise<void> {
+    const start = weekStart(today());
+    const day = week === 'this' ? start : addDays(start, -7);
+    this.checkFree(userId);
+    const { days } = await this.collect(userId, day);
+    checkEnough(days);
+    void this.writeAndTell(userId, day);
+  }
+
   /** Last week's, by itself, from Monday morning. */
   async run(now = localNow()): Promise<void> {
     if (!this.ai.ready) return;
@@ -125,21 +135,12 @@ export class ReportService extends Repeating {
   }
 
   private async write(userId: number, week: string) {
-    if (!this.ai.ready) {
-      throw new ServiceUnavailableException('The report needs an AI key');
-    }
-    if (this.writing.has(userId)) {
-      throw new ConflictException('It is being written already');
-    }
+    this.checkFree(userId);
     this.writing.add(userId);
     try {
       const { name } = await this.users.getProfile(userId);
       const { data, days, written } = await this.collect(userId, week);
-      if (!isEnough(days)) {
-        throw new UnprocessableEntityException(
-          'There is too little of this week yet: track something on three days',
-        );
-      }
+      checkEnough(days);
       const source = JSON.stringify(data);
       const found = await this.ai.ask(
         Report,
@@ -161,6 +162,15 @@ export class ReportService extends Repeating {
       return toItem((await this.find(userId, week))!);
     } finally {
       this.writing.delete(userId);
+    }
+  }
+
+  private checkFree(userId: number) {
+    if (!this.ai.ready) {
+      throw new ServiceUnavailableException('The report needs an AI key');
+    }
+    if (this.writing.has(userId)) {
+      throw new ConflictException('It is being written already');
     }
   }
 
@@ -203,6 +213,14 @@ export class ReportService extends Repeating {
           .map((row) => row.known),
       },
     };
+  }
+}
+
+function checkEnough(days: string[]) {
+  if (!isEnough(days)) {
+    throw new UnprocessableEntityException(
+      'There is too little of this week yet: track something on three days',
+    );
   }
 }
 

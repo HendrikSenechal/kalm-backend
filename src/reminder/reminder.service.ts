@@ -9,7 +9,7 @@ import {
   weekStart,
 } from '../common/dates';
 import { Repeating } from '../common/repeating';
-import { AiService } from '../assistant/ai.service';
+import { AiService } from '../ai/ai.service';
 import { isLow, toneFor } from '../assistant/tone';
 import { CheckinService } from '../checkin/checkin.service';
 import { pathOf, toSee } from '../friend/friend.rules';

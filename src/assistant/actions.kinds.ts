@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   BLOCK_PLACES,
   CHECKIN_MOMENTS,
+  CALENDAR_COLORS,
   COLOR_MODES,
   FREQUENCIES,
   GOAL_TERMS,
@@ -12,12 +13,12 @@ import {
   INTENSITIES,
   MEAL_CONTEXTS,
   MEAL_KINDS,
+  NOTE_TONES,
   QUIT_LOG_KINDS,
   TIMES_OF_DAY,
   TONES,
   PLANNER_TOPICS,
 } from '../common/enums';
-import { PlanDays, Range } from './plan-days';
 
 // What the assistant can change. The shapes only tell it what there is; the
 // real checks are the DTOs of the app's own screens (kinds.service.ts).
@@ -53,10 +54,20 @@ const Rhythm = z
   .object({ bed: Time.nullable(), wake: Time.nullable() })
   .partial();
 
+interface KindShape {
+  about: string;
+  /** Which one */
+  key: z.ZodRawShape;
+  /** What it has, as its screen saves it */
+  shape: z.ZodRawShape;
+  /** Shorter to say; the app works out the rest */
+  short?: z.ZodRawShape;
+}
+
 export const KINDS = {
   plan: {
     about:
-      'Something in the planner: an appointment, a time block, or a task for some time on one set day (without a startTime). Without a day it is a todo.',
+      'Something in the planner: an appointment, a time block, or a task for some time on one set day (without a startTime). Without a day, or when they ask to be reminded, it is a todo.',
     key: { id: Id },
     shape: {
       title: z.string().describe('Short, in their own words'),
@@ -70,6 +81,12 @@ export const KINDS = {
         .enum(PLANNER_TOPICS)
         .nullable()
         .describe('What it is about, for its colour; null when unsure'),
+      friendIds: z
+        .array(z.number())
+        .nullable()
+        .describe(
+          'Who it is with, out of "friends"; null: whoever is named in the title',
+        ),
       done: z.boolean(),
     },
   },
@@ -157,7 +174,10 @@ export const KINDS = {
     about:
       'A list of their own in Notes, next to the reading list and app ideas. What is on it is saved with note.',
     key: { id: Id },
-    shape: { name: z.string().describe('Short, like "Films"') },
+    shape: {
+      name: z.string().describe('Short, like "Films"'),
+      tone: z.enum(NOTE_TONES).describe('Its colour'),
+    },
   },
   habit: {
     about: 'A habit to follow. To tick one off, use save_habit_log.',
@@ -221,6 +241,14 @@ export const KINDS = {
       startTime: Time.nullable().describe('null: the usual time again'),
     },
   },
+  meal_time: {
+    about:
+      'Puts a meal or another fixed moment of the day ("meals") at another time on one day, like lunch at 13:30 tomorrow. For every day, change the anchors in the settings.',
+    key: { name: z.string().describe('As in "meals"'), day: Day },
+    shape: {
+      startTime: Time.nullable().describe('null: the usual time again'),
+    },
+  },
   planned_day: {
     about:
       'Whether a day counts as planned: then the app rearranges it by itself when something changes, like a late morning or a new appointment. plan_days does this already for the days it plans.',
@@ -233,6 +261,11 @@ export const KINDS = {
     key: { routineId: z.number(), day: Day },
     shape: {
       done: z.array(z.string()).describe('The ids of all the steps done'),
+    },
+    short: {
+      all: z
+        .boolean()
+        .describe('The whole routine is done, or none of it: instead of done'),
     },
   },
   checkin: {
@@ -299,13 +332,26 @@ export const KINDS = {
       rushed: z.boolean(),
     },
   },
+  favourite_meal: {
+    about:
+      'A meal to log again with one tap. It can be added and deleted, not changed.',
+    key: { id: Id },
+    shape: {
+      kind: z.enum(MEAL_KINDS),
+      description: z.string(),
+      ...nutrition,
+    },
+  },
   water: {
     about: 'What they drank on a day.',
     key: { day: Day },
     shape: {
-      ml: z
+      ml: z.number().describe("The day's total"),
+    },
+    short: {
+      addMl: z
         .number()
-        .describe("The day's total: look first when they had one more glass"),
+        .describe('What they had more: instead of ml. A glass is 250'),
     },
   },
   workout: {
@@ -377,6 +423,16 @@ export const KINDS = {
       ),
       tags: z.array(z.string()),
       source: z.enum(GUIDE_SOURCES),
+    },
+  },
+  guide_use: {
+    about:
+      'That they used something of the guide book, and how much it helped. Only when they say so.',
+    key: { id: Id },
+    shape: {
+      guideId: z.number(),
+      helped: z.number().describe('1 (not at all) to 5 (a lot)'),
+      feeling: z.string().nullable().describe('What it was for, one word'),
     },
   },
   letting_go: {
@@ -530,97 +586,21 @@ export const KINDS = {
       ),
     },
   },
+  calendar: {
+    about: 'The colour of a calendar they connected.',
+    key: { name: z.string().describe('Its name') },
+    shape: { color: z.enum(CALENDAR_COLORS) },
+  },
   profile: {
     about: 'What to call them, and light or dark colours.',
     key: {},
     shape: { name: z.string(), colorMode: z.enum(COLOR_MODES) },
   },
-} satisfies Record<
-  string,
-  { about: string; key: z.ZodRawShape; shape: z.ZodRawShape }
->;
+} satisfies Record<string, KindShape>;
 
 export type KindName = keyof typeof KINDS;
 export const KIND_NAMES = Object.keys(KINDS) as [KindName, ...KindName[]];
+/** What a kind has, seen the same way for all. */
+export const kindShape = (name: KindName): KindShape => KINDS[name];
 export const isKind = (name: string): name is KindName =>
   Object.hasOwn(KINDS, name);
-
-// Only what can be deleted on its own screen too
-const REMOVABLE = [
-  'plan',
-  'todo',
-  'goal',
-  'idea',
-  'reading',
-  'note',
-  'note_list',
-  'habit',
-  'routine',
-  'checkin',
-  'journal',
-  'meal',
-  'workout',
-  'friend',
-  'hangout',
-  'guide',
-  'letting_go',
-  'letting_go_log',
-] as const satisfies readonly KindName[];
-
-export const Look = z.object({
-  what: z.enum(KIND_NAMES),
-  from: Day.optional().describe('For what has days; a week ago when left out'),
-  to: Day.optional().describe('Two weeks from now when left out'),
-});
-
-export const Remove = z.object({
-  what: z.enum(REMOVABLE),
-  id: z.number(),
-  lettingGoId: z.number().optional().describe('Only for letting_go_log'),
-});
-
-const inputSchema = (shape: z.ZodType) => {
-  const { $schema: _SCHEMA, ...schema } = z.toJSONSchema(shape);
-  return { ...schema, type: 'object' as const };
-};
-
-/** The tools as Claude gets them: look, plan days, delete, and one to save each kind. */
-export const TOOLS = [
-  {
-    name: 'look',
-    description:
-      'Reads what is in the app, with the ids needed to change it. "plan" also gives when their own calendars, like a work schedule, are busy.',
-    input_schema: inputSchema(Look),
-  },
-  ...KIND_NAMES.map((name) => {
-    const { about, key, shape } = KINDS[name];
-    return {
-      name: `save_${name}`,
-      description: `${about} Saves right away. Leave out what doesn't change or isn't known.`,
-      input_schema: inputSchema(
-        z.object({
-          ...key,
-          ...z.object(shape as z.ZodRawShape).partial().shape,
-        }),
-      ),
-    };
-  }),
-  {
-    name: 'know_them',
-    description:
-      'For planning whole days or a week: how they have been lately, the last four weeks from their journal and everything they track, and what is already on these days.',
-    input_schema: inputSchema(Range),
-  },
-  {
-    name: 'plan_days',
-    description:
-      'Puts whole days in the planner at once, after know_them: its draft, with your changes. Saves right away what fits, and tells what does not. For one or two things, use save_plan.',
-    input_schema: inputSchema(PlanDays),
-  },
-  {
-    name: 'delete',
-    description:
-      'Asks them to confirm deleting something: it is only gone after their tap.',
-    input_schema: inputSchema(Remove),
-  },
-];

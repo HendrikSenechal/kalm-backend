@@ -1,4 +1,4 @@
-import { aroundShift, type Shifted } from '../assistant/shift-routines';
+import { aroundShift, type Shifted } from '../planning/shift-routines';
 import { daysBetween, fromMinutes, onDay, toMinutes } from '../common/dates';
 import {
   type PlannedChange,

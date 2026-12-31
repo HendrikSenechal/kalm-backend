@@ -4,7 +4,7 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import { AiService } from '../assistant/ai.service';
+import { AiService } from '../ai/ai.service';
 import { type ServiceStatusDto, type StatusDto } from './status.dto';
 
 // The checks are real (tiny) requests that count towards the free limits:

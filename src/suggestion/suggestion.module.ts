@@ -19,5 +19,6 @@ import { SuggestionService } from './suggestion.service';
   ],
   controllers: [SuggestionController],
   providers: [SuggestionService],
+  exports: [SuggestionService],
 })
 export class SuggestionModule {}

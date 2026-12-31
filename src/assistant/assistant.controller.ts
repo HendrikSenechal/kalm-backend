@@ -14,7 +14,7 @@ import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/currentUser.decorator';
 import { type Session } from '../types/auth';
 import { Upload } from '../common/upload';
-import { ATTACHMENT_TYPES } from './ai.service';
+import { ATTACHMENT_TYPES } from '../ai/ai.service';
 import { SendMessageDto } from './assistant.dto';
 import { AssistantService } from './assistant.service';
 

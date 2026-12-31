@@ -1,5 +1,6 @@
-import { KIND_NAMES, TOOLS } from './actions.kinds';
+import { KIND_NAMES } from './actions.kinds';
 import { changed, describeAction, merge } from './actions.rules';
+import { TOOLS } from './tools';
 
 describe('merge', () => {
   it('changes groups field by field and lists as a whole', () => {
@@ -53,8 +54,8 @@ describe('describeAction', () => {
     ).toBe('Evening 22:30, letting go off, max tone gentle'));
 });
 
-it('has a tool to look, to plan (two), to delete, and to save each kind', () => {
-  expect(TOOLS).toHaveLength(KIND_NAMES.length + 4);
+it('has a tool to save each kind, and seven others', () => {
+  expect(TOOLS).toHaveLength(KIND_NAMES.length + 7);
   for (const { name, input_schema } of TOOLS) {
     expect(name).toMatch(/^[a-z_]{1,64}$/);
     expect(input_schema.type).toBe('object');

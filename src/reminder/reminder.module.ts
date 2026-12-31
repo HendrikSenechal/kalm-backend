@@ -10,7 +10,7 @@ import { NotificationModule } from '../notification/notification.module';
 import { InsightModule } from '../insight/insight.module';
 import { QuitModule } from '../quit/quit.module';
 import { MealModule } from '../meal/meal.module';
-import { AiModule } from '../assistant/ai.module';
+import { AiModule } from '../ai/ai.module';
 import { RoutineModule } from '../routine/routine.module';
 
 @Module({

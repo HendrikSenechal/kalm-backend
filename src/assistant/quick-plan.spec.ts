@@ -1,4 +1,4 @@
-import { quickPlan } from './quick-plan';
+import { isPlain, quickPlan } from './quick-plan';
 
 // A Sunday
 const NOW = '2026-12-27';
@@ -40,4 +40,13 @@ describe('quickPlan', () => {
     'Move my therapy tomorrow to 15:00',
     'Tomorrow at 25:00 I want to run',
   ])('leaves "%s" alone', (text) => expect(quickPlan(text, NOW)).toBeNull());
+});
+
+describe('isPlain', () => {
+  it.each([
+    ['Tomorrow between 13u and 16u I want to work on my thesis', true],
+    ['Tomorrow at 14:00 I have to work until 20:00', false],
+    ['Remind me tomorrow at 10:00, I have to call the dentist', false],
+    ['I feel anxious', false],
+  ])('"%s": %s', (text, plain) => expect(isPlain(text)).toBe(plain));
 });

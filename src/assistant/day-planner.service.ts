@@ -12,11 +12,12 @@ import { SavePlannerItemDto } from '../planner/planner.dto';
 import { PlannerService } from '../planner/planner.service';
 import { RoutineService } from '../routine/routine.service';
 import { type ResultOf } from '../types/result-of';
-import { AiService } from './ai.service';
+import { AiService } from '../ai/ai.service';
 import { STEPS_PROMPT } from './assistant.prompt';
-import { type Block } from './draft-days';
+import { type Block } from '../planning/draft-days';
 import { EVER, type Key, KindsService, type Values } from './kinds.service';
-import { PictureService } from './picture.service';
+import { PictureService } from '../planning/picture.service';
+import { type Turn } from './turn';
 import {
   applyTo,
   describeDay,
@@ -28,9 +29,12 @@ import {
   startLater,
   Steps,
   type Wanted,
-} from './plan-days';
-import { type RoutineToMove, ScheduleService } from './schedule.service';
-import { type Shifted } from './shift-routines';
+} from '../planning/plan-days';
+import {
+  type RoutineToMove,
+  ScheduleService,
+} from '../planning/schedule.service';
+import { type Shifted } from '../planning/shift-routines';
 
 /** The step of a day planned at once: not a kind, but many items of one. */
 export const DAYS = 'days';
@@ -80,13 +84,6 @@ function checkInput({ days, replace = [] }: Days, before: ChatAction[]) {
 /** Puts whole days in the planner at once, and takes them out again. */
 @Injectable()
 export class DayPlannerService {
-  // By the actions of a message: what was added after the draft was shown, and
-  // the days it planned
-  private readonly turns = new WeakMap<
-    ChatAction[],
-    { hidden: number[]; plan?: Values }
-  >();
-
   constructor(
     private readonly planner: PlannerService,
     private readonly plannedDays: PlannedDayStore,
@@ -98,14 +95,10 @@ export class DayPlannerService {
   ) {}
 
   /** What to plan these days with: starts the planning of a message. */
-  async know(
-    userId: number,
-    input: unknown,
-    actions: ChatAction[],
-    earlier: ChatAction[],
-  ) {
+  async know(turn: Turn, input: unknown) {
+    const { userId, actions, earlier } = turn;
     const { from, to } = Range.parse(input);
-    this.turns.set(actions, { hidden: [] });
+    turn.planning = { hidden: [] };
     return this.picture.forPlanning(
       userId,
       from,
@@ -115,13 +108,8 @@ export class DayPlannerService {
   }
 
   /** What fits is saved, and it hears why the rest isn't. */
-  async plan(
-    userId: number,
-    input: unknown,
-    actions: ChatAction[],
-    earlier: ChatAction[],
-    asked: string,
-  ) {
+  async plan(turn: Turn, input: unknown) {
+    const { userId, asked, actions, earlier } = turn;
     const wanted = PlanDays.parse({ noticed: [], ...(input as Values) });
     const { days, work, appointments = [], replace = [] } = wanted;
     const { from, to } = Range.parse(input);
@@ -143,7 +131,7 @@ export class DayPlannerService {
     // In the planner first, as theirs: the rest goes around it
     const told = appointments.filter(({ day: on }) => on >= day);
     const hidden = [
-      ...(this.turns.get(actions)?.hidden ?? []),
+      ...(turn.planning?.hidden ?? []),
       ...(await this.addAppointments(userId, told, actions)),
     ];
 
@@ -163,10 +151,10 @@ export class DayPlannerService {
     const blocks = draft.filter((block) => !isLeft(block.day));
     const shifted = await this.schedule.shifted(userId, start, to, oldIds);
     const steps = await this.withSteps(blocks, work, larger);
-    this.turns.set(actions, {
+    turn.planning = {
       hidden,
       plan: { ...(input as Values), work: steps, appointments: [] },
-    });
+    };
 
     const items = applyTo(startLater(blocks, drafted, shifted), {
       days: days.filter(({ day: on }) => !isLeft(on)),
@@ -385,19 +373,13 @@ export class DayPlannerService {
    * Something with a time added after the days of this message were planned,
    * as small AIs do with "I also have a party": plans them again around it.
    */
-  async planAround(
-    userId: number,
-    action: ChatAction,
-    actions: ChatAction[],
-    earlier: ChatAction[],
-    asked: string,
-  ) {
-    const turn = this.turns.get(actions);
-    if (!turn) return;
+  async planAround(turn: Turn, action: ChatAction) {
+    const { userId, actions, planning } = turn;
+    if (!planning) return;
     const id = action.step!.key.id!;
-    turn.hidden.push(id);
-    if (!turn.plan) return;
-    const { from, to } = Range.parse(turn.plan);
+    planning.hidden.push(id);
+    if (!planning.plan) return;
+    const { from, to } = Range.parse(planning.plan);
     const added = (await this.planner.getOwn(userId, from, to)).find(
       (item) => item.id === id,
     );
@@ -406,7 +388,7 @@ export class DayPlannerService {
       await this.undoDay(userId, planned.step!.key, planned.step!.values);
       actions.splice(actions.indexOf(planned), 1);
     }
-    return this.plan(userId, turn.plan, actions, earlier, asked);
+    return this.plan(turn, planning.plan);
   }
 
   // Small AIs leave these out: without them the same title is on every day

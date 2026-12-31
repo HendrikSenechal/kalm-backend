@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ScheduleService } from '../assistant/schedule.service';
+import { ScheduleService } from '../planning/schedule.service';
 import { addDays, formatDay, localNow, today } from '../common/dates';
 import { Repeating } from '../common/repeating';
 import { type PlannedChange, type PlannedState } from '../drizzle/schema.types';

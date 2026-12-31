@@ -49,20 +49,24 @@ const LABELS: Record<KindName, [name: string, path: string]> = {
   routine: ['routine', '/track/routines'],
   routine_time: ['routine on one day', '/plan'],
   planned_day: ['planned day', '/plan'],
+  meal_time: ['meal on one day', '/plan'],
   routine_log: ['routine', '/track/routines'],
   checkin: ['check-in', '/track/mood'],
   journal: ['journal', '/journal'],
   sleep: ['sleep', '/track/sleep'],
   day_plan: ['priorities', '/'],
   meal: ['meal', '/track/meals'],
+  favourite_meal: ['favourite meal', '/track/meals'],
   water: ['water', '/track/meals'],
   workout: ['workout', '/track/sports'],
   friend: ['friend', '/track/friends'],
   hangout: ['time with friends', '/track/friends'],
   guide: ['guide book', '/guide'],
+  guide_use: ['what helped', '/guide'],
   letting_go: ['letting go', '/track/letting-go'],
   letting_go_log: ['letting go', '/track/letting-go'],
   settings: ['settings', '/settings'],
+  calendar: ['calendar', '/settings'],
   profile: ['settings', '/settings'],
 };
 
@@ -100,6 +104,7 @@ function spell(name: string, value: unknown): string {
 function titleOf(kind: KindName, values: Values, change: Values): string {
   switch (kind) {
     case 'meal':
+    case 'favourite_meal':
       return text(values.description);
     case 'workout':
       return text(values.type);
@@ -173,11 +178,18 @@ function detailOf(kind: KindName, values: Values, change: Values): string {
     case 'planned_day':
       return `${when[0]}, ${values.planned ? 'planned' : 'not planned anymore'}`;
     case 'routine_time':
+    case 'meal_time':
       return `${when[0]}, ${startTime ?? 'at the usual time'}`;
     case 'routine_log': {
       const done = (values.done as string[]).length;
       return `${when[0]}, ${done} of ${(values.steps as []).length} steps`;
     }
+    case 'guide_use':
+      return `Helped ${text(values.helped)} of 5`;
+    case 'favourite_meal':
+      return values.kcal ? `${text(values.kcal)} kcal` : '';
+    case 'calendar':
+      return text(values.color);
     case 'habit':
     case 'routine':
     case 'friend':
