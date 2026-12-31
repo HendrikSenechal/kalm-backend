@@ -91,50 +91,74 @@ const UNWIND = 58;
 const FIRST_MONDAY = '2024-01-01';
 const SKIPPED = { weekly: 1, other: 3 };
 
+/** The days of the week that are left, with what's planned in it. */
+interface Week {
+  days: string[];
+  inWeek: WeekInput['planned'];
+  add: (
+    kind: SuggestionKind,
+    id: number | string,
+    score: number,
+    row: { title: string; why: string; minutes: number } & Partial<Suggestion>,
+  ) => void;
+}
+
+/** A sport of the settings, and on how many days it's done or planned. */
+type SportOfWeek = Settings['week']['sports'][number] & {
+  had: number;
+  missing: number;
+};
+
 export function suggest(input: WeekInput): Suggestion[] {
-  const { from, to, today, pauses, week, planned, workouts } = input;
+  const { from, to, today, pauses, planned } = input;
   const days = dayRange(from, to).filter(
     (day) => day >= today && !isPaused(pauses, day),
   );
   // Over, or on a break: nothing is missing
   if (!days.length) return [];
 
-  const inWeek = planned.filter(({ day }) => day >= from && day <= to);
-  const isPlanned = ({ title }: { title: string }) =>
-    planned.some((item) => item.day >= from && isAbout(item.title, title));
   const all: Scored[] = [];
-  const add = (
-    kind: SuggestionKind,
-    id: number | string,
-    score: number,
-    row: { title: string; why: string; minutes: number } & Partial<Suggestion>,
-  ) =>
-    all.push({
-      id: `${kind}-${id}`,
-      kind,
-      times: 1,
-      topic: null,
-      friendIds: null,
-      ...row,
-      score,
-    });
+  const week: Week = {
+    days,
+    inWeek: planned.filter(({ day }) => day >= from && day <= to),
+    add: (kind, id, score, row) =>
+      all.push({
+        id: `${kind}-${id}`,
+        kind,
+        times: 1,
+        topic: null,
+        friendIds: null,
+        ...row,
+        score,
+      }),
+  };
+  const sports = sportsOf(input, week);
+  const asHabit = addHabits(input, week, sports);
+  addSports(week, sports, asHabit);
+  addTasks(input, week);
+  addFriends(input, week);
+  addUnwind(input, week);
+  return balance(all);
+}
 
+function sportsOf(
+  { from, to, week, workouts, friends }: WeekInput,
+  { days, inWeek }: Week,
+): SportOfWeek[] {
   const isGroup = (title: string) =>
-    input.friends.some(
-      ({ group, name }) => group !== null && title.includes(name),
-    );
-  // Of the sports in the settings: on how many days it's done or planned
-  const sports = week.sports.map((sport) => {
+    friends.some(({ group, name }) => group !== null && title.includes(name));
+  const active = [
+    ...inWeek
+      // Seeing the Football group isn't playing football
+      .filter(({ title }) => !isGroup(title))
+      .map(({ title, day }) => ({ name: title, day })),
+    ...workouts
+      .filter(({ day }) => day >= from && day <= to)
+      .map(({ type, day }) => ({ name: type, day })),
+  ];
+  return week.sports.map((sport) => {
     const on = new Set(
-      [
-        ...inWeek
-          // Seeing the Football group isn't playing football
-          .filter(({ title }) => !isGroup(title))
-          .map(({ title, day }) => ({ name: title, day })),
-        ...workouts
-          .filter(({ day }) => day >= from && day <= to)
-          .map(({ type, day }) => ({ name: type, day })),
-      ]
+      active
         .filter(
           ({ name }) =>
             isAbout(name, sport.name) || isSameSport(name, sport.name),
@@ -148,61 +172,87 @@ export function suggest(input: WeekInput): Suggestion[] {
       missing: Math.max(0, Math.min(left, sport.times - on.size)),
     };
   });
-  const byHabit = new Set<string>();
+}
+
+/** What's still due of the habits. Gives the sports that are one of them. */
+function addHabits(
+  input: WeekInput,
+  week: Week,
+  sports: SportOfWeek[],
+): Set<string> {
+  const { from, to, today, pauses } = input;
+  const asHabit = new Set<string>();
   for (const habit of input.habits) {
     // A routine has its own place already; eight glasses aren't one moment
     if (habit.routineId || habit.target > 1) continue;
     const { counts, name, sport } = habit;
-    const on = new Set(
-      inWeek
-        .filter(
-          (item) =>
-            isAbout(item.title, name) ||
-            (sport !== null &&
-              (isAbout(item.title, sport) || isSameSport(item.title, sport))),
-        )
-        .map(({ day }) => day),
-    );
-    const isOpen = (day: string) => !on.has(day) && !isDone(habit, counts, day);
-    const progress = weekProgress(habit, counts, pauses, from, to);
-    const weekly = habit.frequency === 'weekly';
-    const ahead = [...on].filter(
-      (day) => day >= today && !isDone(habit, counts, day),
-    ).length;
-    const open = days.filter(
-      (day) =>
-        day >= habit.startDay &&
-        isOpen(day) &&
-        (weekly || isDue(habit, day, counts)),
-    ).length;
     const own =
       sport === null
         ? undefined
         : sports.find((one) => isSameSport(one.name, sport));
-    if (own) byHabit.add(own.name);
-    const due = weekly
-      ? Math.min(open, progress.goal - progress.done - ahead)
-      : open;
+    if (own) asHabit.add(own.name);
+    const progress = weekProgress(habit, counts, pauses, from, to);
     // More of it in the settings than the habit asks
-    const times = Math.max(due, own?.missing ?? 0);
+    const times = Math.max(
+      timesDue(habit, input, week, progress),
+      own?.missing ?? 0,
+    );
     if (times <= 0) continue;
     const missed = missedInARow(habit, counts, pauses, addDays(today, -1));
-    const slips = missed >= (weekly ? SKIPPED.weekly : SKIPPED.other);
-    add(sport ? 'sport' : 'habit', habit.id, 80 + 2 * Math.min(missed, 5), {
-      title: name,
-      times,
-      minutes: sport
-        ? sportMinutes(`${name} ${sport}`, week.sports)
-        : HABIT_MINUTES,
-      why: slips
-        ? "It's been a while"
-        : `${progress.done} of ${progress.goal} this week`,
-    });
+    const isWeekly = habit.frequency === 'weekly';
+    const slips = missed >= (isWeekly ? SKIPPED.weekly : SKIPPED.other);
+    week.add(
+      sport ? 'sport' : 'habit',
+      habit.id,
+      80 + 2 * Math.min(missed, 5),
+      {
+        title: name,
+        times,
+        minutes: sport
+          ? sportMinutes(`${name} ${sport}`, input.week.sports)
+          : HABIT_MINUTES,
+        why: slips
+          ? "It's been a while"
+          : `${progress.done} of ${progress.goal} this week`,
+      },
+    );
   }
+  return asHabit;
+}
 
+/** On how many of the days left it still has to be done, without a plan. */
+function timesDue(
+  habit: WeekInput['habits'][number],
+  { today }: WeekInput,
+  { days, inWeek }: Week,
+  progress: { goal: number; done: number },
+): number {
+  const { counts, name, sport } = habit;
+  const isIt = (title: string) =>
+    isAbout(title, name) ||
+    (sport !== null && (isAbout(title, sport) || isSameSport(title, sport)));
+  const on = new Set(
+    inWeek.filter(({ title }) => isIt(title)).map(({ day }) => day),
+  );
+  const isWeekly = habit.frequency === 'weekly';
+  const open = days.filter(
+    (day) =>
+      day >= habit.startDay &&
+      !on.has(day) &&
+      !isDone(habit, counts, day) &&
+      (isWeekly || isDue(habit, day, counts)),
+  ).length;
+  if (!isWeekly) return open;
+  const ahead = [...on].filter(
+    (day) => day >= today && !isDone(habit, counts, day),
+  ).length;
+  return Math.min(open, progress.goal - progress.done - ahead);
+}
+
+function addSports({ add }: Week, sports: SportOfWeek[], asHabit: Set<string>) {
   for (const [index, sport] of sports.entries()) {
     const { name, minutes, times, had, missing } = sport;
-    if (!missing || byHabit.has(name)) continue;
+    if (!missing || asHabit.has(name)) continue;
     add('sport', `own-${index}`, 78, {
       title: name,
       times: missing,
@@ -211,30 +261,26 @@ export function suggest(input: WeekInput): Suggestion[] {
       topic: 'sport',
     });
   }
+}
 
-  addTasks(input, days, inWeek, isPlanned, add);
-
-  // As many as they want to see, longest past their time first
+/** As many as they want to see, longest past their time first. */
+function addFriends(
+  { from, today, week, planned, friends }: WeekInput,
+  { inWeek, add }: Week,
+) {
   const met = new Set(planned.flatMap(({ friendIds }) => friendIds));
   const isMet = ({ metBy }: ToSee) => metBy.some((id) => met.has(id));
+  const lastDay = ({ daysAgo }: ToSee) =>
+    daysAgo === null ? null : addDays(today, -daysAgo);
+  const open = friends.filter((friend) => !isMet(friend));
+  // In touch this week already, without a plan
+  const seen = open.flatMap((friend) => lastDay(friend) ?? []);
   const seenOn = new Set([
     ...inWeek.filter(({ friendIds }) => friendIds.length).map(({ day }) => day),
-    // In touch this week already, without a plan
-    ...input.friends.flatMap((friend) => {
-      const { daysAgo } = friend;
-      return daysAgo !== null &&
-        !isMet(friend) &&
-        addDays(today, -daysAgo) >= from
-        ? [addDays(today, -daysAgo)]
-        : [];
-    }),
+    ...seen.filter((day) => day >= from),
   ]);
-  input.friends
-    .filter(
-      (friend) =>
-        !isMet(friend) &&
-        (friend.daysAgo === null || addDays(today, -friend.daysAgo) < from),
-    )
+  open
+    .filter((friend) => (lastDay(friend) ?? '') < from)
     .map((friend) => {
       const every = friend.everyDays ?? FRIEND_DAYS;
       const past = friend.overdue ?? (friend.daysAgo ?? every) - every;
@@ -255,21 +301,12 @@ export function suggest(input: WeekInput): Suggestion[] {
         friendIds,
       }),
     );
-
-  addUnwind(input, inWeek, add);
-  return balance(all);
 }
 
 /** Time to unwind, each time with something else: longest ago first. */
 function addUnwind(
   { from, week, habits, planned, before }: WeekInput,
-  inWeek: WeekInput['planned'],
-  add: (
-    kind: SuggestionKind,
-    id: number | string,
-    score: number,
-    row: Pick<Suggestion, 'title' | 'why' | 'minutes' | 'times' | 'topic'>,
-  ) => void,
+  { inWeek, add }: Week,
 ) {
   const { free, unwind } = week;
   const moments = inWeek.filter(
@@ -318,17 +355,11 @@ function addUnwind(
 
 /** The blocks for work and for other to-dos, filled with what's on the list. */
 function addTasks(
-  { week, todos, goals, today, to }: WeekInput,
-  days: string[],
-  inWeek: WeekInput['planned'],
-  isPlanned: (task: { title: string }) => boolean,
-  add: (
-    kind: SuggestionKind,
-    id: number,
-    score: number,
-    row: { title: string; why: string; minutes: number; times?: number },
-  ) => void,
+  { week, todos, goals, planned, today, from, to }: WeekInput,
+  { days, inWeek, add }: Week,
 ) {
+  const isPlanned = ({ title }: Task) =>
+    planned.some((item) => item.day >= from && isAbout(item.title, title));
   const soonest = (a: Task, b: Task) =>
     (a.day ?? '9').localeCompare(b.day ?? '9');
   const isDue = ({ day }: Task) => day !== null && day <= to;

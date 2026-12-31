@@ -111,170 +111,202 @@ export function aroundShift(from: string, to: string) {
 
 const byUsual = (a: { at: number }, b: { at: number }) => a.at - b.at;
 
+/** A day in minutes, with what goes on until after midnight on its own day. */
+interface Day extends Omit<ShiftDay, 'wake' | 'bed'> {
+  usualWake: string;
+  wake: number;
+  bed: number;
+  busy: Busy[];
+  // Until when the night before went on
+  night: number;
+}
+
+interface Morning {
+  wake: number;
+  // As long as they sleep on other days, at most
+  sleep: number;
+  times: Map<number, number>;
+}
+
 /**
  * The routines of these days, moved where that's needed: before an early
  * shift, after enough sleep when the night was late, and in the evening around
  * what's planned. The day before and after them have to be in `all` too.
  */
 export function shiftRoutines(all: ShiftDay[]): Shifted[] {
-  const days = all.map((one) => {
-    // Up in time for a routine before it, as on other days
-    const wake = Math.min(
-      toMinutes(one.wake),
-      ...one.routines.flatMap(({ timeOfDay, usual }) =>
-        timeOfDay === 'morning' && usual ? [toMinutes(usual)] : [],
-      ),
-    );
-    const bed = toMinutes(one.bed);
-    return {
-      ...one,
-      usualWake: one.wake,
-      wake,
-      // After midnight it's still this day's
-      bed: bed < DAY / 2 ? bed + DAY : bed,
-      // What goes on from the day before is that day's
-      busy: one.fixed
-        .filter(({ startTime }) => startTime !== '00:00')
-        .map(toBusy)
-        .toSorted((a, b) => a.from - b.from),
-      // Until when the night before went on
-      night: Math.max(
-        -DAY,
-        ...one.fixed
-          .filter(({ startTime }) => startTime === '00:00')
-          .map(toBusy)
-          .map(({ to }) => to)
-          .filter((to) => to <= NIGHT_ENDS),
-      ),
-    };
-  });
-
-  const mornings = days.map((day, index) => {
-    const before = days[index - 1];
-    const lastBed = before ? before.bed - DAY : day.wake - MOST_SLEEP;
-    const night = Math.max(
-      day.night,
-      ...(before?.busy ?? [])
-        .map(({ to }) => to - DAY)
-        .filter((to) => to <= NIGHT_ENDS),
-    );
-    const sleep = Math.min(MOST_SLEEP, day.wake - lastBed);
-    const isLate = night > lastBed;
-    let wake = isLate
-      ? Math.max(day.wake, ceil(night + UNWIND + sleep))
-      : day.wake;
-    const later = wake - day.wake;
-
-    const own = day.routines
-      .filter(({ timeOfDay, chosen }) => timeOfDay === 'morning' && !chosen)
-      .map(({ id, usual, minutes }) => ({
-        id,
-        minutes,
-        at: (usual ? toMinutes(usual) : day.wake + AFTER_WAKING) + later,
-      }))
-      .toSorted(byUsual);
-    const times = new Map<number, number>();
-    // The last one first: they all have to be over in time
-    let limit = Infinity;
-    for (const { id, at, minutes } of own.toReversed()) {
-      const start = Math.min(
-        at,
-        limit - minutes,
-        ...day.busy
-          .filter(
-            ({ from, to, before: ready }) =>
-              from > night && from - ready < at + minutes && to > at,
-          )
-          .map(({ from, before: ready }) => floor(from - ready - minutes)),
-      );
-      // Not in the middle of the night before
-      const fits = start >= Math.max(0, night) && start + minutes <= LAST;
-      times.set(id, fits ? start : at - later);
-      limit = times.get(id)!;
-    }
-    // As long before the first one as on other days
-    for (const { id, at } of own) {
-      const start = times.get(id)!;
-      wake = Math.min(wake, start - Math.min(HOUR, Math.max(0, at - wake)));
-    }
-    const first = day.busy.find(({ from }) => from > night);
-    if (first?.before) wake = Math.min(wake, first.from - first.before);
-    return { wake: Math.max(0, wake), sleep, times };
-  });
-
+  const days = all.map(toDay);
+  const mornings = days.map((day, index) => shiftMorning(day, days[index - 1]));
   return days.map((day, index) => {
     const { wake, times } = mornings[index];
-    const next = mornings[index + 1];
-    const usualNext = days[index + 1]?.wake ?? 0;
-    const bed =
-      next && next.wake < usualNext
-        ? Math.min(
-            day.bed,
-            Math.max(
-              day.bed - MOST_EARLIER,
-              floor(next.wake + DAY - next.sleep),
-            ),
-          )
-        : day.bed;
+    const bed = bedBefore(day, days[index + 1], mornings[index + 1]);
+    const evenings = shiftEvening(day, bed);
+    // From the first routine on, unless that is long after waking
     const first = Math.min(...times.values());
     const from = first - wake <= HOUR ? Math.max(first, wake) : wake;
-    const earlier = day.bed - bed;
-    const busy = [...day.busy];
-    const meals = (day.meals ?? []).map(toMeal);
-    const own = day.routines
-      .filter(({ timeOfDay, chosen }) => timeOfDay === 'evening' && !chosen)
-      .map(({ id, usual, minutes }) => ({
-        id,
-        minutes,
-        at:
-          (usual
-            ? toMinutes(usual)
-            : Math.min(day.bed, LAST) - UNWIND - minutes) - earlier,
-      }))
-      .toSorted(byUsual);
-    for (const { id, at, minutes } of own) {
-      const clash = (start: number, among = [...busy, ...meals]) =>
-        among.find(
-          (one) =>
-            start < one.to + one.after &&
-            start + minutes > one.from - one.before,
-        );
-      const latest = Math.min(LAST, Math.max(bed, at + minutes) + MOST_LATER);
-      // After what's in the way, or else before it
-      let start = at;
-      for (let other = clash(start, busy); other; other = clash(start)) {
-        start = ceil(other.to + other.after);
-      }
-      if (start + minutes > latest) {
-        start = at;
-        for (let other = clash(start); other; other = clash(start)) {
-          start = floor(other.from - other.before - minutes);
-        }
-      }
-      const fits = start >= EVENING_FROM;
-      times.set(id, fits ? start : at + earlier);
-      if (fits)
-        busy.push({ from: start, to: start + minutes, before: 0, after: 0 });
-    }
-
+    const isUsual = wake === day.wake;
     return {
       day: day.day,
-      wake: wake === day.wake ? day.usualWake : fromMinutes(wake),
+      wake: isUsual ? day.usualWake : fromMinutes(wake),
       bed: fromMinutes(bed),
-      from: wake === day.wake ? null : fromMinutes(from),
+      from: isUsual ? null : fromMinutes(from),
       times: new Map(
         day.routines.map(({ id, usual, chosen, timeOfDay }) => {
           if (chosen) return [id, chosen];
-          const at = times.get(id);
+          const at = times.get(id) ?? evenings.get(id);
           if (at === undefined) return [id, usual];
           // Without a set time, only a day that asks for it gets one
-          const normal =
+          const isNormal =
             timeOfDay === 'morning'
-              ? wake === day.wake
+              ? isUsual
               : bed === day.bed && !day.busy.some(({ to }) => to > at);
-          return [id, !usual && normal ? null : fromMinutes(at)];
+          return [id, !usual && isNormal ? null : fromMinutes(at)];
         }),
       ),
     };
   });
+}
+
+function toDay(one: ShiftDay): Day {
+  const bed = toMinutes(one.bed);
+  const nights = one.fixed.filter(({ startTime }) => startTime === '00:00');
+  return {
+    ...one,
+    usualWake: one.wake,
+    // Up in time for a routine before it, as on other days
+    wake: Math.min(
+      toMinutes(one.wake),
+      ...one.routines.flatMap(({ timeOfDay, usual }) =>
+        timeOfDay === 'morning' && usual ? [toMinutes(usual)] : [],
+      ),
+    ),
+    // After midnight it's still this day's
+    bed: bed < DAY / 2 ? bed + DAY : bed,
+    // What goes on from the day before is that day's
+    busy: one.fixed
+      .filter(({ startTime }) => startTime !== '00:00')
+      .map(toBusy)
+      .toSorted((x, y) => x.from - y.from),
+    night: Math.max(
+      -DAY,
+      ...nights
+        .map(toBusy)
+        .map(({ to }) => to)
+        .filter((to) => to <= NIGHT_ENDS),
+    ),
+  };
+}
+
+/** Waking and the morning routines: after enough sleep, and in time for work. */
+function shiftMorning(day: Day, before?: Day): Morning {
+  const lastBed = before ? before.bed - DAY : day.wake - MOST_SLEEP;
+  const night = Math.max(
+    day.night,
+    ...(before?.busy ?? [])
+      .map(({ to }) => to - DAY)
+      .filter((to) => to <= NIGHT_ENDS),
+  );
+  const sleep = Math.min(MOST_SLEEP, day.wake - lastBed);
+  const isLate = night > lastBed;
+  let wake = isLate
+    ? Math.max(day.wake, ceil(night + UNWIND + sleep))
+    : day.wake;
+  const later = wake - day.wake;
+
+  const own = day.routines
+    .filter(({ timeOfDay, chosen }) => timeOfDay === 'morning' && !chosen)
+    .map(({ id, usual, minutes }) => ({
+      id,
+      minutes,
+      at: (usual ? toMinutes(usual) : day.wake + AFTER_WAKING) + later,
+    }))
+    .toSorted(byUsual);
+  const times = new Map<number, number>();
+  // The last one first: they all have to be over in time
+  let limit = Infinity;
+  for (const { id, at, minutes } of own.toReversed()) {
+    const inTheWay = day.busy.filter(
+      ({ from, to, before: ready }) =>
+        from > night && from - ready < at + minutes && to > at,
+    );
+    const start = Math.min(
+      at,
+      limit - minutes,
+      ...inTheWay.map(({ from, before: ready }) =>
+        floor(from - ready - minutes),
+      ),
+    );
+    // Not in the middle of the night before
+    const fits = start >= Math.max(0, night) && start + minutes <= LAST;
+    limit = fits ? start : at - later;
+    times.set(id, limit);
+  }
+  // As long before the first one as on other days
+  for (const { id, at } of own) {
+    const start = times.get(id)!;
+    wake = Math.min(wake, start - Math.min(HOUR, Math.max(0, at - wake)));
+  }
+  const first = day.busy.find(({ from }) => from > night);
+  if (first?.before) wake = Math.min(wake, first.from - first.before);
+  return { wake: Math.max(0, wake), sleep, times };
+}
+
+/** Earlier to bed before an early start. */
+function bedBefore(day: Day, next?: Day, morning?: Morning): number {
+  if (!next || !morning || morning.wake >= next.wake) return day.bed;
+  const enough = floor(morning.wake + DAY - morning.sleep);
+  return Math.min(day.bed, Math.max(day.bed - MOST_EARLIER, enough));
+}
+
+/** The evening routines around what's there: after it, or else before it. */
+function shiftEvening(day: Day, bed: number): Map<number, number> {
+  const earlier = day.bed - bed;
+  const busy = [...day.busy];
+  const meals = (day.meals ?? []).map(toMeal);
+  const own = day.routines
+    .filter(({ timeOfDay, chosen }) => timeOfDay === 'evening' && !chosen)
+    .map(({ id, usual, minutes }) => ({
+      id,
+      minutes,
+      at:
+        (usual
+          ? toMinutes(usual)
+          : Math.min(day.bed, LAST) - UNWIND - minutes) - earlier,
+    }))
+    .toSorted(byUsual);
+  const times = new Map<number, number>();
+  for (const { id, at, minutes } of own) {
+    const start = placeInEvening(at, minutes, bed, busy, meals);
+    const fits = start >= EVENING_FROM;
+    times.set(id, fits ? start : at + earlier);
+    if (fits) {
+      busy.push({ from: start, to: start + minutes, before: 0, after: 0 });
+    }
+  }
+  return times;
+}
+
+function placeInEvening(
+  at: number,
+  minutes: number,
+  bed: number,
+  busy: Busy[],
+  meals: Busy[],
+): number {
+  const clash = (start: number, among = [...busy, ...meals]) =>
+    among.find(
+      (one) =>
+        start < one.to + one.after && start + minutes > one.from - one.before,
+    );
+  let start = at;
+  // A meal alone is no reason to move
+  for (let other = clash(start, busy); other; other = clash(start)) {
+    start = ceil(other.to + other.after);
+  }
+  const latest = Math.min(LAST, Math.max(bed, at + minutes) + MOST_LATER);
+  if (start + minutes <= latest) return start;
+  start = at;
+  for (let other = clash(start); other; other = clash(start)) {
+    start = floor(other.from - other.before - minutes);
+  }
+  return start;
 }

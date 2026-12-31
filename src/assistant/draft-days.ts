@@ -113,279 +113,406 @@ const EVENINGS = [
   'Game or puzzle',
 ];
 
+// 'HH:MM' in the code below, to read it as a time
+const clock = toMinutes;
+const NOON = clock('12:30');
+const SPORT_AT: Record<TimeOfDay, string> = {
+  morning: '10:00',
+  afternoon: '17:00',
+  evening: '19:30',
+  anytime: '17:00',
+};
+
 const isFree = (day: string) =>
   weekday(day) === 7 || HOLIDAYS.includes(day.slice(5));
 
+// Belonging at the very end of the day
+const LAST_OF_DAY =
+  /journal|dagboek|diary|write|schrijf|read|lezen|stretch|meditat/i;
+
+/** What's remembered from one day to the next. */
+interface Progress {
+  // By habit: how many times are left, by the Monday of the week
+  left: Map<string, Record<string, number>>;
+  lastSport: Map<string, string>;
+  doneOnce: Set<string>;
+  // Who's next to be in touch with, and the last day there was someone
+  people: string[];
+  peopleAt: string;
+  // Of the tasks that take turns
+  turn: number;
+}
+
+/** A day being filled. */
+interface OpenDay {
+  day: string;
+  index: number;
+  frame: DraftDay;
+  wake: number;
+  end: number;
+  // A day off, or on a break
+  isRest: boolean;
+  blocks: Omit<Block, 'id'>[];
+  /** At the free moment closest to `at`; false when there's none. */
+  put: (block: Wish) => boolean;
+}
+
+interface Wish {
+  kind: Block['kind'];
+  title: string;
+  minutes: number;
+  at: number;
+  after: number;
+  before: number;
+}
+
 /** Whole days around what's there already, never the same week of copies. */
 export function draftDays(input: DraftInput): Block[] {
-  const { days, state, habits, tasks, windDown } = input;
-  const left = new Map(
-    habits.map((habit) => [habit.name, { ...habit.timesLeft }]),
-  );
-  const lastSport = new Map<string, string>();
-  const doneOnce = new Set<string>();
-  const people = [...input.friends];
-  let peopleAt = '';
-  let turn = 0;
-
-  return days.flatMap((frame, index) => {
-    const { day } = frame;
-    const blocks: Omit<Block, 'id'>[] = [];
-    const wake = toMinutes(frame.wake);
-    const bed = toMinutes(frame.bed);
-    // A bedtime past midnight: the day ends at midnight here
-    const end = (bed <= wake ? 1440 : bed) - windDown;
-    const start = Math.max(wake, frame.from ? toMinutes(frame.from) : 0);
-    const busy = frame.busy.map((row) => ({
-      from: toMinutes(row.from),
-      to: toMinutes(row.to),
-    }));
-    const has = (title: string) =>
-      [...frame.titles, ...blocks.map((block) => block.title)].some(
-        (one) => one.trim().toLowerCase() === title.trim().toLowerCase(),
-      );
-
-    // At the free moment closest to `at`, between `after` and `before`
-    const put = (
-      kind: Block['kind'],
-      title: string,
-      minutes: number,
-      at: number,
-      after: number,
-      before: number,
-    ): boolean => {
-      if (has(title) && kind !== 'work') return false;
-      const first = Math.ceil(Math.max(after, start) / STEP) * STEP;
-      let best: number | null = null;
-      for (
-        let from = first;
-        from + minutes <= Math.min(before, end);
-        from += STEP
-      ) {
-        const isOpen = busy.every(
-          (other) =>
-            from >= other.to + (other.to - other.from > SHORT ? GAP : 0) ||
-            from + minutes + (minutes > SHORT ? GAP : 0) <= other.from,
-        );
-        if (
-          isOpen &&
-          (best === null || Math.abs(from - at) < Math.abs(best - at))
-        ) {
-          best = from;
-        }
-      }
-      if (best === null) return false;
-      busy.push({ from: best, to: best + minutes });
-      blocks.push({
-        day,
-        kind,
-        title,
-        startTime: fromMinutes(best),
-        endTime: fromMinutes(best + minutes),
-      });
-      return true;
-    };
-    const clock = toMinutes;
-    const noon = clock('12:30');
-    const isRest = frame.paused || isFree(day);
-
-    // The morning
-    if (input.breakfast) {
-      put('care', 'Breakfast', 20, wake + 40, wake, clock('10:30'));
-    }
-    const small = frame.paused
-      ? []
-      : habits.filter(
-          (habit) =>
-            !habit.sport && !habit.timesLeft && habit.days.includes(day),
-        );
-    for (const { name } of small.filter(({ when }) => when === 'morning')) {
-      put('habit', name, SHORT, wake + 45, wake, noon);
-    }
-
-    // The evening ends with what belongs there
-    for (const { name } of small.filter(({ when }) => when === 'evening')) {
-      const isLast =
-        /journal|dagboek|diary|write|schrijf|read|lezen|stretch|meditat/i;
-      put(
-        'habit',
-        name,
-        SHORT,
-        isLast.test(name) ? end - 2 * SHORT : clock('19:15'),
-        clock('17:30'),
-        end,
-      );
-    }
-
-    // To move: a sport habit when it's its turn, else outside for a bit
-    const isSporty = frame.titles.some((title) => SPORTY.test(title));
-    const week = weekStart(day);
-    const sport = frame.paused
-      ? undefined
-      : habits.find((habit) => {
-          if (!habit.sport && !habit.timesLeft) return false;
-          if (!habit.timesLeft) return habit.days.includes(day);
-          const times = left.get(habit.name)?.[week] ?? 0;
-          const last = lastSport.get(habit.name);
-          // Spread out, but in time to still make it this week
-          const daysLeft = 8 - weekday(day);
-          return (
-            times > 0 &&
-            (times >= daysLeft ||
-              !last ||
-              daysBetween(last, day) >= Math.floor(7 / (times + 1)) + 1)
-          );
-        });
-    const isExtra = sport && !sport.sport;
-    if (sport && (isExtra || !isSporty)) {
-      const at = {
-        morning: clock('10:00'),
-        afternoon: clock('17:00'),
-        evening: clock('19:30'),
-        anytime: clock('17:00'),
-      }[sport.when];
-      if (
-        put(
-          'habit',
-          sport.name,
-          sport.minutes ?? sportMinutes(sport.name),
-          at,
-          wake + 60,
-          end - 60,
-        )
-      ) {
-        lastSport.set(sport.name, day);
-        const weeks = left.get(sport.name);
-        if (weeks?.[week]) weeks[week]--;
-      }
-    }
-    if (!isSporty && (!sport || isExtra)) {
-      put(
-        'move',
-        OUTSIDE[index % OUTSIDE.length],
-        isRest ? 2 * WALK : WALK,
-        isRest ? clock('14:30') : clock('16:15'),
-        clock('10:00'),
-        clock('19:00'),
-      );
-    }
-
-    // Work: what's due soon first, taking turns with what else matters
-    const open = tasks.filter(
-      (task) => !(task.by && task.by < day) && !doneOnce.has(task.title),
-    );
-    const isUrgent = ({ by }: DraftTask) =>
-      by !== null && daysBetween(day, by) <= URGENT_DAYS;
-    const larger = open.filter(({ once }) => !once);
-    const queue = [
-      ...larger.filter(isUrgent).toSorted((a, b) => a.by!.localeCompare(b.by!)),
-      ...larger.filter((task) => !isUrgent(task)),
-    ];
-    const sizes = WORK[state];
-    const wanted = frame.paused
-      ? 0
-      : isRest
-        ? // On a day off only what can't wait
-          Number(larger.some(({ by }) => by && daysBetween(day, by) <= 2))
-        : weekday(day) === 6
-          ? 1
-          : // The same thing three times a day is no plan
-            Math.min(sizes.length, queue.length > 1 ? 3 : 2);
-    const most = (frame.away ?? 0) >= WORKDAY ? 1 : wanted;
-    const later = Math.max(0, wake - clock('07:00'));
-    for (
-      let block = 0;
-      block < Math.min(wanted, most) && queue.length;
-      block++
-    ) {
-      // The most urgent opens the day; the others take turns after it
-      const others = queue.slice(1);
-      const task =
-        block % 2 === 0 || !others.length
-          ? queue[
-              block === 0 ? 0 : isUrgent(queue[0]) ? 0 : turn % queue.length
-            ]
-          : others[turn++ % others.length];
-      put(
-        'work',
-        task.title,
-        sizes[block],
-        clock(WORK_AT[block]) + later,
-        wake + 60,
-        clock('18:00'),
-      );
-    }
-    // Loose ends, one or two a day
-    if (!isRest) {
-      const loose = open
-        .filter(({ once }) => once)
-        .toSorted((a, b) => (a.by ?? '9').localeCompare(b.by ?? '9'));
-      for (const task of loose.slice(0, state === 'struggling' ? 1 : 2)) {
-        if (
-          put('todo', task.title, 30, clock('15:45'), wake + 60, clock('20:00'))
-        ) {
-          doneOnce.add(task.title);
-        }
-      }
-    }
-    for (const { name } of small.filter(({ when }) => when === 'afternoon')) {
-      put('habit', name, SHORT, clock('13:15'), noon, clock('18:30'));
-    }
-
-    // Someone to be in touch with, every other day at most
-    const evening = input.hardMoment
-      ? Math.min(toMinutes(input.hardMoment) - 30, end - EVENING)
-      : clock('20:00');
-    const hasPeople =
-      people.length > 0 && (!peopleAt || daysBetween(peopleAt, day) >= 2);
-    if (hasPeople) {
-      const who = people.shift()!;
-      people.push(who);
-      if (
-        put(
-          'people',
-          `Call or text ${who}`,
-          20,
-          Math.max(clock('19:30'), evening - 20),
-          clock('17:00'),
-          end,
-        )
-      ) {
-        peopleAt = day;
-      }
-    }
-
-    // Another one every day, also when only one day is planned
-    const calm = input.unwind.length
-      ? input.unwind[daysBetween('2024-01-01', day) % input.unwind.length]
-      : { name: EVENINGS[index % EVENINGS.length], minutes: EVENING };
-    // Something nice, and a longer one on a day off
-    if (isRest || weekday(day) === 6) {
-      put(
-        'free',
-        'Free time',
-        90,
-        clock('15:45'),
-        clock('13:00'),
-        clock('18:30'),
-      );
-    }
-    put(
-      'free',
-      calm.name,
-      Math.min(calm.minutes, LONGEST_EVENING),
-      evening,
-      clock('18:30'),
-      end,
-    );
-    if (weekday(day) === 7 && !frame.paused) {
-      put('care', 'Look ahead at the week', 20, clock('18:00'), noon, end);
-    }
-
-    return blocks
+  const progress: Progress = {
+    left: new Map(
+      input.habits.map((habit) => [habit.name, { ...habit.timesLeft }]),
+    ),
+    lastSport: new Map(),
+    doneOnce: new Set(),
+    people: [...input.friends],
+    peopleAt: '',
+    turn: 0,
+  };
+  return input.days.flatMap((frame, index) => {
+    const open = openDay(frame, index, input.windDown);
+    // In this order: what comes first gets the best place
+    addMorning(open, input);
+    addEvening(open, input);
+    addMoving(open, input, progress);
+    addWork(open, input, progress);
+    addTodos(open, input, progress);
+    addAfternoon(open, input);
+    addPeople(open, input, progress);
+    addFreeTime(open, input);
+    return open.blocks
       .toSorted((a, b) => a.startTime.localeCompare(b.startTime))
-      .map((block, number) => ({ id: `${day}#${number + 1}`, ...block }));
+      .map((block, number) => ({ id: `${open.day}#${number + 1}`, ...block }));
   });
+}
+
+function openDay(frame: DraftDay, index: number, windDown: number): OpenDay {
+  const { day } = frame;
+  const blocks: OpenDay['blocks'] = [];
+  const wake = toMinutes(frame.wake);
+  const bed = toMinutes(frame.bed);
+  // A bedtime past midnight: the day ends at midnight here
+  const end = (bed <= wake ? 1440 : bed) - windDown;
+  const start = Math.max(wake, frame.from ? toMinutes(frame.from) : 0);
+  const busy = frame.busy.map((row) => ({
+    from: toMinutes(row.from),
+    to: toMinutes(row.to),
+  }));
+  const has = (title: string) =>
+    [...frame.titles, ...blocks.map((block) => block.title)].some(
+      (one) => one.trim().toLowerCase() === title.trim().toLowerCase(),
+    );
+
+  const put = ({ kind, title, minutes, at, after, before }: Wish): boolean => {
+    if (has(title) && kind !== 'work') return false;
+    const from = closestFree(busy, {
+      minutes,
+      at,
+      after: Math.max(after, start),
+      before: Math.min(before, end),
+    });
+    if (from === null) return false;
+    busy.push({ from, to: from + minutes });
+    blocks.push({
+      day,
+      kind,
+      title,
+      startTime: fromMinutes(from),
+      endTime: fromMinutes(from + minutes),
+    });
+    return true;
+  };
+
+  const isRest = frame.paused || isFree(day);
+  return { day, index, frame, wake, end, isRest, blocks, put };
+}
+
+/** When there's room for it, as close to `at` as possible. */
+function closestFree(
+  busy: { from: number; to: number }[],
+  { minutes, at, after, before }: Omit<Wish, 'kind' | 'title'>,
+): number | null {
+  const isOpen = (from: number) =>
+    busy.every(
+      (other) =>
+        from >= other.to + (other.to - other.from > SHORT ? GAP : 0) ||
+        from + minutes + (minutes > SHORT ? GAP : 0) <= other.from,
+    );
+  let best: number | null = null;
+  const first = Math.ceil(after / STEP) * STEP;
+  for (let from = first; from + minutes <= before; from += STEP) {
+    if (best !== null && Math.abs(from - at) >= Math.abs(best - at)) continue;
+    if (isOpen(from)) best = from;
+  }
+  return best;
+}
+
+/** The habits of that part of the day that take a moment. */
+const smallHabits = ({ day, frame }: OpenDay, input: DraftInput) =>
+  frame.paused
+    ? []
+    : input.habits.filter(
+        (habit) => !habit.sport && !habit.timesLeft && habit.days.includes(day),
+      );
+
+function addMorning(open: OpenDay, input: DraftInput) {
+  const { wake, put } = open;
+  if (input.breakfast) {
+    put({
+      kind: 'care',
+      title: 'Breakfast',
+      minutes: 20,
+      at: wake + 40,
+      after: wake,
+      before: clock('10:30'),
+    });
+  }
+  for (const { name, when } of smallHabits(open, input)) {
+    if (when !== 'morning') continue;
+    put({
+      kind: 'habit',
+      title: name,
+      minutes: SHORT,
+      at: wake + 45,
+      after: wake,
+      before: NOON,
+    });
+  }
+}
+
+function addAfternoon(open: OpenDay, input: DraftInput) {
+  for (const { name, when } of smallHabits(open, input)) {
+    if (when !== 'afternoon') continue;
+    open.put({
+      kind: 'habit',
+      title: name,
+      minutes: SHORT,
+      at: clock('13:15'),
+      after: NOON,
+      before: clock('18:30'),
+    });
+  }
+}
+
+/** The evening ends with what belongs there. */
+function addEvening(open: OpenDay, input: DraftInput) {
+  const { end, put } = open;
+  for (const { name, when } of smallHabits(open, input)) {
+    if (when !== 'evening') continue;
+    put({
+      kind: 'habit',
+      title: name,
+      minutes: SHORT,
+      at: LAST_OF_DAY.test(name) ? end - 2 * SHORT : clock('19:15'),
+      after: clock('17:30'),
+      before: end,
+    });
+  }
+}
+
+/** To move: a sport habit when it's its turn, else outside for a bit. */
+function addMoving(open: OpenDay, input: DraftInput, progress: Progress) {
+  const { day, index, frame, wake, end, isRest, put } = open;
+  const isSporty = frame.titles.some((title) => SPORTY.test(title));
+  const sport = frame.paused
+    ? undefined
+    : input.habits.find((habit) => isItsTurn(habit, day, progress));
+  // A number of times a week, but not to move
+  const isExtra = sport && !sport.sport;
+  if (sport && (isExtra || !isSporty)) {
+    const isPlaced = put({
+      kind: 'habit',
+      title: sport.name,
+      minutes: sport.minutes ?? sportMinutes(sport.name),
+      at: clock(SPORT_AT[sport.when]),
+      after: wake + 60,
+      before: end - 60,
+    });
+    if (isPlaced) {
+      progress.lastSport.set(sport.name, day);
+      const weeks = progress.left.get(sport.name);
+      const week = weekStart(day);
+      if (weeks?.[week]) weeks[week]--;
+    }
+  }
+  if (!isSporty && (!sport || isExtra)) {
+    put({
+      kind: 'move',
+      title: OUTSIDE[index % OUTSIDE.length],
+      minutes: isRest ? 2 * WALK : WALK,
+      at: isRest ? clock('14:30') : clock('16:15'),
+      after: clock('10:00'),
+      before: clock('19:00'),
+    });
+  }
+}
+
+function isItsTurn(
+  habit: DraftHabit,
+  day: string,
+  { left, lastSport }: Progress,
+): boolean {
+  if (!habit.timesLeft) return habit.sport && habit.days.includes(day);
+  const times = left.get(habit.name)?.[weekStart(day)] ?? 0;
+  const last = lastSport.get(habit.name);
+  // Spread out, but in time to still make it this week
+  const daysLeft = 8 - weekday(day);
+  return (
+    times > 0 &&
+    (times >= daysLeft ||
+      !last ||
+      daysBetween(last, day) >= Math.floor(7 / (times + 1)) + 1)
+  );
+}
+
+const openTasks = (day: string, { tasks }: DraftInput, progress: Progress) =>
+  tasks.filter(
+    (task) => !(task.by && task.by < day) && !progress.doneOnce.has(task.title),
+  );
+
+/** Work: what's due soon first, taking turns with what else matters. */
+function addWork(open: OpenDay, input: DraftInput, progress: Progress) {
+  const { day, wake, put } = open;
+  const isUrgent = ({ by }: DraftTask) =>
+    by !== null && daysBetween(day, by) <= URGENT_DAYS;
+  const larger = openTasks(day, input, progress).filter(({ once }) => !once);
+  const queue = [
+    ...larger.filter(isUrgent).toSorted((a, b) => a.by!.localeCompare(b.by!)),
+    ...larger.filter((task) => !isUrgent(task)),
+  ];
+  if (!queue.length) return;
+  const sizes = WORK[input.state];
+  const later = Math.max(0, wake - clock('07:00'));
+  // The most urgent opens the day; the others take turns after it
+  const others = queue.slice(1);
+  const taskOf = (block: number) => {
+    if (block % 2 && others.length) {
+      return others[progress.turn++ % others.length];
+    }
+    return block === 0 || isUrgent(queue[0])
+      ? queue[0]
+      : queue[progress.turn % queue.length];
+  };
+  for (let block = 0; block < workBlocks(open, queue, sizes); block++) {
+    put({
+      kind: 'work',
+      title: taskOf(block).title,
+      minutes: sizes[block],
+      at: clock(WORK_AT[block]) + later,
+      after: wake + 60,
+      before: clock('18:00'),
+    });
+  }
+}
+
+function workBlocks(
+  { day, frame, isRest }: OpenDay,
+  queue: DraftTask[],
+  sizes: number[],
+): number {
+  if (frame.paused) return 0;
+  // On a day off only what can't wait
+  if (isRest) {
+    return Number(queue.some(({ by }) => by && daysBetween(day, by) <= 2));
+  }
+  if (weekday(day) === 6 || (frame.away ?? 0) >= WORKDAY) return 1;
+  // The same thing three times a day is no plan
+  return Math.min(sizes.length, queue.length > 1 ? 3 : 2);
+}
+
+/** Loose ends, one or two a day. */
+function addTodos(open: OpenDay, input: DraftInput, progress: Progress) {
+  const { day, wake, isRest, put } = open;
+  if (isRest) return;
+  const loose = openTasks(day, input, progress)
+    .filter(({ once }) => once)
+    .toSorted((a, b) => (a.by ?? '9').localeCompare(b.by ?? '9'));
+  for (const { title } of loose.slice(
+    0,
+    input.state === 'struggling' ? 1 : 2,
+  )) {
+    const isPlaced = put({
+      kind: 'todo',
+      title,
+      minutes: 30,
+      at: clock('15:45'),
+      after: wake + 60,
+      before: clock('20:00'),
+    });
+    if (isPlaced) progress.doneOnce.add(title);
+  }
+}
+
+/** When the evening is hardest, or else a usual time to unwind. */
+const eveningAt = ({ end }: OpenDay, { hardMoment }: DraftInput) =>
+  hardMoment
+    ? Math.min(toMinutes(hardMoment) - 30, end - EVENING)
+    : clock('20:00');
+
+/** Someone to be in touch with, every other day at most. */
+function addPeople(open: OpenDay, input: DraftInput, progress: Progress) {
+  const { day, end, put } = open;
+  const { people, peopleAt } = progress;
+  if (peopleAt && daysBetween(peopleAt, day) < 2) return;
+  const who = people.shift();
+  if (who === undefined) return;
+  people.push(who);
+  const isPlaced = put({
+    kind: 'people',
+    title: `Call or text ${who}`,
+    minutes: 20,
+    at: Math.max(clock('19:30'), eveningAt(open, input) - 20),
+    after: clock('17:00'),
+    before: end,
+  });
+  if (isPlaced) progress.peopleAt = day;
+}
+
+/** Something nice in the evening, and a longer one on a day off. */
+function addFreeTime(open: OpenDay, input: DraftInput) {
+  const { day, index, frame, end, isRest, put } = open;
+  const { unwind } = input;
+  if (isRest || weekday(day) === 6) {
+    put({
+      kind: 'free',
+      title: 'Free time',
+      minutes: 90,
+      at: clock('15:45'),
+      after: clock('13:00'),
+      before: clock('18:30'),
+    });
+  }
+  // Another one every day, also when only one day is planned
+  const calm = unwind.length
+    ? unwind[daysBetween('2024-01-01', day) % unwind.length]
+    : { name: EVENINGS[index % EVENINGS.length], minutes: EVENING };
+  put({
+    kind: 'free',
+    title: calm.name,
+    minutes: Math.min(calm.minutes, LONGEST_EVENING),
+    at: eveningAt(open, input),
+    after: clock('18:30'),
+    before: end,
+  });
+  if (weekday(day) === 7 && !frame.paused) {
+    put({
+      kind: 'care',
+      title: 'Look ahead at the week',
+      minutes: 20,
+      at: clock('18:00'),
+      after: NOON,
+      before: end,
+    });
+  }
 }
 
 /** Of a lighter day: what was due anyway, and what's good for them. */
