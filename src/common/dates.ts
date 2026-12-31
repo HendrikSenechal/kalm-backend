@@ -63,3 +63,7 @@ export const formatDay = (day: string) =>
     month: 'short',
     timeZone: 'UTC',
   });
+
+/** Those of that day. */
+export const onDay = <T extends { day: string }>(rows: T[], day: string) =>
+  rows.filter((row) => row.day === day);

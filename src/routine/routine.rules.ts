@@ -82,3 +82,13 @@ export function withFixedSteps<T extends Routine>(
     return { ...routine, steps };
   });
 }
+
+const USUAL_MINUTES = 30;
+
+/** How long a routine takes; half an hour when no step says so. */
+export const minutesOf = ({
+  steps,
+}: {
+  steps: { minutes: number | null }[];
+}): number =>
+  steps.reduce((sum, { minutes }) => sum + (minutes ?? 0), 0) || USUAL_MINUTES;

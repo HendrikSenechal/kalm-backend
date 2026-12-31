@@ -19,7 +19,7 @@ import {
   today,
   toMinutes,
 } from '../common/dates';
-import { PictureService } from '../assistant/picture.service';
+import { ScheduleService } from '../assistant/schedule.service';
 import { aroundShift } from '../assistant/shift-routines';
 import { GoalService } from '../goal/goal.service';
 import { isPaused } from '../habit/habit.rules';
@@ -28,6 +28,7 @@ import { anchorsOn } from '../planner/anchors';
 import { PlannedDayStore } from '../planner/planned-day.store';
 import { PlannerService } from '../planner/planner.service';
 import { isAbout, isCall } from '../planner/topic';
+import { minutesOf } from '../routine/routine.rules';
 import { RoutineService } from '../routine/routine.service';
 import { UserService } from '../user/user.service';
 import {
@@ -81,7 +82,7 @@ export class PlannedDayService
     private readonly routines: RoutineService,
     private readonly goals: GoalService,
     private readonly users: UserService,
-    private readonly picture: PictureService,
+    private readonly schedule: ScheduleService,
     private readonly notifications: NotificationService,
   ) {}
 
@@ -229,9 +230,7 @@ export class PlannedDayService
           (one) => one.day === day && one.routineId === routine.id,
         );
         const startTime = own?.startTime ?? routine.startTime;
-        const minutes =
-          routine.steps.reduce((sum, step) => sum + (step.minutes ?? 0), 0) ||
-          30;
+        const minutes = minutesOf(routine);
         return startTime ? [{ routine, startTime, minutes }] : [];
       });
     const times = timesOf(all);
@@ -328,13 +327,13 @@ export class PlannedDayService
     const movable = items.filter(canMove);
 
     // The routines go first: around work, or something late
-    const shifted = await this.picture.shifted(
+    const shifted = await this.schedule.shifted(
       userId,
       day,
       day,
       movable.map(({ id }) => id),
     );
-    const toMove = await this.picture.routinesToMove(
+    const toMove = await this.schedule.routinesToMove(
       userId,
       shifted,
       day,

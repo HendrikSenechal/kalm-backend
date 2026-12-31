@@ -66,6 +66,7 @@ import { AiService } from './ai.service';
 import { STEPS_PROMPT } from './assistant.prompt';
 import { type Block } from './draft-days';
 import { PictureService } from './picture.service';
+import { ScheduleService } from './schedule.service';
 import {
   applyTo,
   daysSaidSomethingAbout,
@@ -154,6 +155,7 @@ export class ActionsService {
     private readonly journal: JournalService,
     private readonly users: UserService,
     private readonly picture: PictureService,
+    private readonly schedule: ScheduleService,
     private readonly ai: AiService,
   ) {}
 
@@ -352,7 +354,7 @@ export class ActionsService {
     const isLeft = (on: string) =>
       (isNamed !== null && !isNamed(on)) || (isKept(on) && planned.has(on));
     const blocks = draft.filter((block) => !isLeft(block.day));
-    const shifted = await this.picture.shifted(
+    const shifted = await this.schedule.shifted(
       userId,
       from < day ? day : from,
       to,
@@ -389,7 +391,7 @@ export class ActionsService {
     const last = items
       .map((one) => one.day)
       .reduce((a, b) => (b > a ? b : a), day);
-    const { taken, there, now } = await this.picture.taken(
+    const { taken, there, now } = await this.schedule.taken(
       userId,
       day,
       last,
@@ -397,7 +399,7 @@ export class ActionsService {
       shifted.filter((one) => isShifted(one.day)),
     );
     const { fits, skipped } = sortOut(items, taken, there, now);
-    const moved = await this.picture.routinesToMove(
+    const moved = await this.schedule.routinesToMove(
       userId,
       shifted.filter((one) => isShifted(one.day)),
       from,

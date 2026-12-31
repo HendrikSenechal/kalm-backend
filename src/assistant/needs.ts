@@ -26,7 +26,18 @@ const fromNoon = (time: string) => (toMinutes(time) - HALF_DAY + 1440) % 1440;
 const typical = (values: number[]) =>
   values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 const LATE = 45;
-export const LONG_AGO = 14;
+const LONG_AGO = 14;
+
+/** Not in touch for longer than they'd like, or for long. */
+export const isLongAgo = ({
+  daysAgo,
+  overdue,
+}: {
+  daysAgo: number | null;
+  overdue: number | null;
+}) =>
+  (overdue !== null && overdue >= 0) ||
+  (daysAgo !== null && daysAgo >= LONG_AGO);
 
 /** Around when urges mostly come; null with too few to say. */
 export const hardMoment = (times: string[]) =>
@@ -66,13 +77,7 @@ export function needsOf(known: Known): string[] {
     needs.push('Breakfast is often skipped. A simple breakfast on some days.');
   }
 
-  const lonely = known.friends
-    .filter(
-      ({ daysAgo, overdue }) =>
-        (overdue !== null && overdue >= 0) ||
-        (daysAgo !== null && daysAgo >= LONG_AGO),
-    )
-    .slice(0, 2);
+  const lonely = known.friends.filter(isLongAgo).slice(0, 2);
   if (lonely.length) {
     needs.push(
       `Not in touch for a while: ${lonely.map(({ name, daysAgo }) => (daysAgo === null ? name : `${name} (${daysAgo} days)`)).join(' and ')}. Send one of them a message or call, by name.`,

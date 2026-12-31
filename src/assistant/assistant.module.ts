@@ -15,6 +15,7 @@ import { WorkoutModule } from '../workout/workout.module';
 import { FriendModule } from '../friend/friend.module';
 import { ActionsService } from './actions.service';
 import { PictureService } from './picture.service';
+import { ScheduleService } from './schedule.service';
 import { GoalModule } from '../goal/goal.module';
 import { JournalModule } from '../journal/journal.module';
 import { IdeaModule } from '../idea/idea.module';
@@ -40,7 +41,12 @@ import { QuitModule } from '../quit/quit.module';
     FriendModule,
   ],
   controllers: [AssistantController],
-  providers: [AssistantService, ActionsService, PictureService],
-  exports: [AssistantService, PictureService],
+  providers: [
+    AssistantService,
+    ActionsService,
+    PictureService,
+    ScheduleService,
+  ],
+  exports: [AssistantService, PictureService, ScheduleService],
 })
 export class AssistantModule {}
