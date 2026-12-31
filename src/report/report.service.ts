@@ -2,8 +2,6 @@ import {
   ConflictException,
   Injectable,
   Logger,
-  OnApplicationBootstrap,
-  OnModuleDestroy,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -22,6 +20,7 @@ import {
   today,
   weekStart,
 } from '../common/dates';
+import { Repeating } from '../common/repeating';
 import { AiService } from '../assistant/ai.service';
 import { looksLikeCrisis } from '../assistant/crisis';
 import { PictureService } from '../assistant/picture.service';
@@ -47,9 +46,8 @@ const LISTED = 60;
 
 /** What the AI makes of each week, from everything you tracked in it. */
 @Injectable()
-export class ReportService implements OnApplicationBootstrap, OnModuleDestroy {
+export class ReportService extends Repeating {
   private readonly logger = new Logger(ReportService.name);
-  private timer?: NodeJS.Timeout;
   private readonly writing = new Set<number>();
   // When it last didn't work out by itself, per account
   private readonly triedAt = new Map<number, number>();
@@ -61,15 +59,8 @@ export class ReportService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly picture: PictureService,
     private readonly insight: InsightService,
     private readonly notifications: NotificationService,
-  ) {}
-
-  onApplicationBootstrap() {
-    if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => void this.run(), EVERY_MS);
-  }
-
-  onModuleDestroy() {
-    clearInterval(this.timer);
+  ) {
+    super(EVERY_MS);
   }
 
   async getAll(userId: number) {

@@ -1,12 +1,7 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ScheduleService } from '../assistant/schedule.service';
 import { addDays, formatDay, localNow, today } from '../common/dates';
+import { Repeating } from '../common/repeating';
 import { type PlannedChange, type PlannedState } from '../drizzle/schema';
 import { GoalService } from '../goal/goal.service';
 import { NotificationService } from '../notification/notification.service';
@@ -45,13 +40,10 @@ const EVERY_MS = 5 * 60_000;
  * a calendar changes or a routine is late, the rest is rearranged around it.
  */
 @Injectable()
-export class PlannedDayService
-  implements OnApplicationBootstrap, OnModuleDestroy
-{
+export class PlannedDayService extends Repeating {
   private readonly logger = new Logger(PlannedDayService.name);
   // One at a time for each user, as two at once would both move things
   private readonly running = new Map<number, Promise<void>>();
-  private timer?: NodeJS.Timeout;
 
   constructor(
     private readonly store: PlannedDayStore,
@@ -61,19 +53,12 @@ export class PlannedDayService
     private readonly users: UserService,
     private readonly schedule: ScheduleService,
     private readonly notifications: NotificationService,
-  ) {}
-
-  onApplicationBootstrap() {
-    if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => void this.run(), EVERY_MS);
-  }
-
-  onModuleDestroy() {
-    clearInterval(this.timer);
+  ) {
+    super(EVERY_MS);
   }
 
   // For your calendars, which change without the app
-  private async run(): Promise<void> {
+  async run(): Promise<void> {
     try {
       for (const { id } of await this.users.getAllActive()) {
         await this.check(id, true);

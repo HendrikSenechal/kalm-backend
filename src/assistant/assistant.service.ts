@@ -12,28 +12,11 @@ import {
   type DatabaseProvider,
   InjectDrizzle,
 } from '../drizzle/drizzle.provider';
-import {
-  type ChatAction,
-  type ChatData,
-  chatMessage,
-  type GuideStep,
-  type Proposal,
-  type Suggestion,
-} from '../drizzle/schema';
-import { type GuideSource } from '../common/enums';
-import {
-  addDays,
-  dayRange,
-  formatDay,
-  localNow,
-  today,
-  weekStart,
-} from '../common/dates';
+import { type ChatAction, chatMessage, type Proposal } from '../drizzle/schema';
+import { addDays, localNow, today, weekStart } from '../common/dates';
 import { CheckinService } from '../checkin/checkin.service';
-import { matchGuide } from '../guide/guide.match';
 import { GoalService } from '../goal/goal.service';
 import { GuideService } from '../guide/guide.service';
-import { missedInARow, weekProgress } from '../habit/habit.rules';
 import { HabitService } from '../habit/habit.service';
 import { InsightService } from '../insight/insight.service';
 import { PlannerService } from '../planner/planner.service';
@@ -42,16 +25,33 @@ import { UserService } from '../user/user.service';
 import { ActionsService } from './actions.service';
 import { KindsService } from './kinds.service';
 import { PictureService } from './picture.service';
-import { aboutThem } from './about-them';
+import {
+  type Answer,
+  CRISIS,
+  fromGuide,
+  type Guide,
+  toContent,
+  toMessage,
+  toProposals,
+  toSuggestions,
+} from './answers';
+import {
+  changesIn,
+  guideBook,
+  habitsThisWeek,
+  namedDaysFrom,
+  recently,
+  whoTheyAre,
+} from './chat-context';
 import { quickPlan } from './quick-plan';
-import { AiService, type Attachment, toBlock } from './ai.service';
+import { AiService, type Attachment } from './ai.service';
 import {
   PROPOSE_PROMPT,
   Proposals,
   Reply,
   systemPrompt,
 } from './assistant.prompt';
-import { CRISIS_REPLY, looksLikeCrisis } from './crisis';
+import { looksLikeCrisis } from './crisis';
 import { toneFor } from './tone';
 
 const LISTED = 100;
@@ -66,8 +66,6 @@ interface UploadedAttachment extends Attachment {
   originalname: string;
 }
 
-type Guide = Awaited<ReturnType<GuideService['getAll']>>;
-type Answer = { content: string; data: ChatData };
 type History = Awaited<ReturnType<AssistantService['getRows']>>;
 
 @Injectable()
@@ -282,7 +280,7 @@ export class AssistantService {
     const earlier = (await this.getRows(userId, PLANNED_IN)).flatMap(
       ({ data }) => data.actions ?? [],
     );
-    let reply = await this.ai.askWithTools(
+    const first = await this.ai.askWithTools(
       Reply,
       system,
       messages,
@@ -290,24 +288,13 @@ export class AssistantService {
       (name, input) =>
         this.actions.run(userId, name, input, actions, earlier, text),
     );
-    let urls: string[] = [];
-    if (reply && !reply.crisis && reply.lookUp) {
-      const first = reply;
-      // Looking it up is extra: without it the first answer still stands
-      const found = await this.ai.lookUp(reply.lookUp).catch(() => null);
-      if (found?.text && found.urls.length) {
-        urls = found.urls;
-        const second = await this.ai
-          .ask(
-            Reply,
-            `${system}\n<found>\n${JSON.stringify(found)}\n</found>\nYou already looked it up: lookUp is null now. You have no tools now; this is already done: ${JSON.stringify(actions.map(({ label, title }) => `${label} ${title}`))}`,
-            messages,
-          )
-          .catch(() => null);
-        reply = second ?? first;
-      }
-    }
-    if (!reply) return null;
+    if (!first) return null;
+    const { reply, urls } = await this.lookFurther(
+      first,
+      system,
+      messages,
+      actions,
+    );
     if (reply.crisis) {
       return actions.length
         ? { ...CRISIS, data: { ...CRISIS.data, actions } }
@@ -324,8 +311,28 @@ export class AssistantService {
     };
   }
 
-  // What the assistant gets to see. Nothing from Strava (its API agreement):
-  // with workouts from there, neither the habits they complete
+  /** Looking it up is extra: without it the first answer still stands. */
+  private async lookFurther(
+    first: z.infer<typeof Reply>,
+    system: string,
+    messages: Anthropic.MessageParam[],
+    actions: ChatAction[],
+  ): Promise<{ reply: z.infer<typeof Reply>; urls: string[] }> {
+    if (first.crisis || !first.lookUp) return { reply: first, urls: [] };
+    const found = await this.ai.lookUp(first.lookUp).catch(() => null);
+    if (!found?.text || !found.urls.length) return { reply: first, urls: [] };
+    const done = actions.map(({ label, title }) => `${label} ${title}`);
+    const second = await this.ai
+      .ask(
+        Reply,
+        `${system}\n<found>\n${JSON.stringify(found)}\n</found>\nYou already looked it up: lookUp is null now. You have no tools now; this is already done: ${JSON.stringify(done)}`,
+        messages,
+      )
+      .catch(() => null);
+    return { reply: second ?? first, urls: found.urls };
+  }
+
+  /** The instructions, with what it gets to see of them. */
   private async system(
     userId: number,
     guide: Guide,
@@ -333,16 +340,17 @@ export class AssistantService {
   ): Promise<string> {
     const day = today();
     const from = addDays(day, 1 - RECENT_DAYS);
+    const until = addDays(day, COMING_DAYS);
     const week = weekStart(day);
     const [
       { name, settings },
       moods,
       nights,
-      { days, hasStrava },
+      facts,
       patterns,
-      habits,
-      planner,
-      { areas, goals, todos },
+      allHabits,
+      planned,
+      goals,
       quits,
       lastMood,
       lately,
@@ -353,277 +361,37 @@ export class AssistantService {
       this.insight.facts(userId, from, day),
       this.insight.insights(userId, true),
       this.habits.withCounts(userId, addDays(week, -37), addDays(week, 6)),
-      this.planner.getOwn(userId, day, addDays(day, COMING_DAYS)),
+      this.planner.getOwn(userId, day, until),
       this.goals.getCurrent(userId),
       this.quits.getActive(userId, day),
       this.checkins.lastMood(userId),
       this.picture.lately(userId),
     ]);
-    const shown = habits
-      .filter(({ sport }) => !(hasStrava && sport))
-      .map((habit) => {
-        const { done, goal } = weekProgress(
-          habit,
-          habit.counts,
-          settings.pauses,
-          week,
-          day,
-        );
-        return {
-          id: habit.id,
-          name: habit.name,
-          thisWeek: `${done} of ${goal}`,
-          // Days it was due, or weeks for a number of times a week
-          skippedIn: habit.frequency === 'weekly' ? 'weeks' : 'days',
-          skippedInARow: missedInARow(
-            habit,
-            habit.counts,
-            settings.pauses,
-            addDays(day, -1),
-          ),
-        };
-      });
-    const skipped = Math.max(0, ...shown.map((habit) => habit.skippedInARow));
+    const habits = habitsThisWeek(allHabits, settings, day, facts.hasStrava);
+    const skipped = Math.max(0, ...habits.map((habit) => habit.skippedInARow));
     return systemPrompt({
       now: localNow(),
-      days: dayRange(day, addDays(day, COMING_DAYS))
-        // Small AIs count days wrong
-        .map((date, index) =>
-          [
-            formatDay(date).slice(0, 3),
-            date,
-            ['(today)', '(tomorrow)', '(the day after tomorrow)'][index],
-          ]
-            .filter(Boolean)
-            .join(' '),
-        )
-        .join(', '),
-      changes: history.flatMap(({ data }) =>
-        (data.actions ?? []).map(({ title, state, step }) => ({
-          title,
-          state,
-          ...(step && { what: step.kind, key: step.key }),
-        })),
-      ),
+      days: namedDaysFrom(day, until),
+      changes: changesIn(history),
       name,
-      about: {
-        ...aboutThem(settings.aboutMe, day),
-        // The app shows their numbers
-        peopleToCall: settings.emergencyContacts.map(({ name, kind }) => ({
-          name,
-          kind: kind ?? 'unknown',
-        })),
-      },
+      about: whoTheyAre(settings, day),
       // Firmer is no help in a hard week
       tone:
         lately.state === 'struggling'
           ? 'gentle'
           : toneFor(skipped, lastMood, settings.maxTone),
-      guide: guide.map(
-        ({ id, type, title, body, steps, tags, helped, uses }) => ({
-          id,
-          type,
-          title,
-          body,
-          steps: steps.map((step) => step.text),
-          tags,
-          helped: helped === null ? null : Math.round(helped * 10) / 10,
-          uses,
-        }),
-      ),
-      recent: {
+      guide: guideBook(guide),
+      recent: recently({
         lately,
-        checkins: moods.map((row) => ({
-          when: `${row.day} ${row.time}`,
-          mood: row.mood,
-          energy: row.energy,
-          tags: row.tags,
-          note: row.note?.slice(0, 500),
-        })),
-        sleep: nights.map((night) => ({
-          day: night.day,
-          bedtime: night.bedtime,
-          wakeTime: night.wakeTime,
-          rested: night.rested,
-        })),
-        days: days.map(({ day: d, breakfast, hangout, workout }) => ({
-          day: d,
-          breakfast: breakfast ?? 'no meals logged',
-          sawFriends: hangout,
-          ...(hasStrava ? {} : { moved: workout }),
-        })),
-        ...(hasStrava
-          ? { sport: 'Kept out of your sight: draw no conclusions about it' }
-          : {}),
-        habits: shown,
-        patterns: patterns.map((pattern) => pattern.text),
-        planned: planner.map(({ notes: _, ...item }) => item),
-        areas,
-        goals: goals
-          .filter(({ done }) => !done)
-          .slice(0, 30)
-          .map((row) => ({
-            id: row.id,
-            title: row.title,
-            term: row.term,
-            partOf: row.goalId,
-            area: row.area,
-            by: row.day,
-            why: row.why?.slice(0, 200),
-            steps: `${row.stepsDone} of ${row.steps} done`,
-          })),
-        // Most important first
-        todos: todos
-          .filter(({ done }) => !done)
-          .slice(0, 40)
-          .map((row) => ({
-            id: row.id,
-            title: row.title,
-            goalId: row.goalId,
-            term: row.term,
-            area: row.area,
-            by: row.day,
-            remindAt: row.time,
-          })),
-        lettingGo: quits.map((quit) => ({
-          id: quit.id,
-          name: quit.name,
-          why: quit.reason,
-          insteadIWill: quit.plan,
-          daysSinceLastTime: quit.daysFree,
-          lastDays: `${quit.recent.free} of ${quit.recent.days} without`,
-          triggers: quit.triggers.map(({ name: trigger }) => trigger),
-          hardest: quit.hardest,
-        })),
-      },
+        moods,
+        nights,
+        facts,
+        habits,
+        patterns,
+        planned,
+        goals,
+        quits,
+      }),
     });
   }
-}
-
-// What the webapp needs; how to undo something stays here
-const toMessage = ({
-  userId: _USER,
-  createdAt,
-  data: { actions, ...data },
-  ...row
-}: typeof chatMessage.$inferSelect) => ({
-  ...row,
-  data: {
-    ...data,
-    ...(actions && {
-      actions: actions.map(({ step: _STEP, ...action }) => action),
-    }),
-  },
-  createdAt: `${createdAt.replace(' ', 'T')}Z`,
-});
-
-const CRISIS: Answer = { content: CRISIS_REPLY, data: { crisis: true } };
-
-const toContent = (
-  text: string,
-  file?: Attachment,
-): Anthropic.ContentBlockParam[] => [
-  ...(file ? [toBlock(file)] : []),
-  { type: 'text', text },
-];
-
-const toSteps = (steps: GuideStep[]): GuideStep[] =>
-  steps
-    .filter(({ text }) => text.trim())
-    .slice(0, 30)
-    .map(({ text, seconds }) => ({
-      text: text.trim().slice(0, 500),
-      seconds:
-        seconds === null
-          ? null
-          : Math.min(3600, Math.max(5, Math.round(seconds))),
-    }));
-
-const toTags = (tags: string[]) =>
-  tags
-    .map((tag) => tag.trim().toLowerCase().slice(0, 40))
-    .filter(Boolean)
-    .slice(0, 10);
-
-function toProposals(
-  proposals: z.infer<typeof Proposals>['proposals'],
-  file?: Attachment,
-): Proposal[] {
-  const source: GuideSource = !file
-    ? 'me'
-    : file.mimetype.startsWith('image/')
-      ? 'photo'
-      : 'file';
-  return proposals.slice(0, 10).map((proposal) => ({
-    type: proposal.type,
-    title: proposal.title.slice(0, 150),
-    body: proposal.body.slice(0, 10000),
-    steps: toSteps(proposal.steps),
-    tags: toTags(proposal.tags),
-    source,
-  }));
-}
-
-const fromEntry = (entry: Guide[number], why: string): Suggestion => ({
-  guideId: entry.id,
-  title: entry.title,
-  why,
-  steps: entry.steps,
-  tags: entry.tags,
-  sourceUrl: null,
-});
-
-// Yours as they are in the guide book; new ones only from a page that was
-// really found
-function toSuggestions(
-  suggestions: z.infer<typeof Reply>['suggestions'],
-  guide: Guide,
-  urls: string[],
-): Suggestion[] {
-  return suggestions.slice(0, 3).flatMap((suggestion) => {
-    if (suggestion.guideId !== null) {
-      const entry = guide.find(({ id }) => id === suggestion.guideId);
-      return entry ? [fromEntry(entry, suggestion.why.slice(0, 500))] : [];
-    }
-    if (!suggestion.sourceUrl || !urls.includes(suggestion.sourceUrl)) {
-      return [];
-    }
-    return [
-      {
-        guideId: null,
-        title: suggestion.title.slice(0, 150),
-        why: suggestion.why.slice(0, 500),
-        steps: toSteps(suggestion.steps),
-        tags: toTags(suggestion.tags),
-        sourceUrl: suggestion.sourceUrl,
-      },
-    ];
-  });
-}
-
-/** The answer without AI: what fits in the guide book. */
-function fromGuide(
-  text: string,
-  guide: Guide,
-  reason: 'no-key' | 'failed' | 'declined',
-): Answer {
-  const suggestions = matchGuide(guide, text).map((entry) =>
-    fromEntry(
-      entry,
-      entry.helped === null
-        ? "You haven't tried this one yet."
-        : `It helped you ${entry.helped.toFixed(1)} out of 5 before.`,
-    ),
-  );
-  const why = {
-    'no-key': '',
-    failed: "I can't think along right now, but your guide book is here. ",
-    declined: "I can't help with that one myself. ",
-  }[reason];
-  const content = suggestions.length
-    ? `${why}Thank you for telling me. This is what your guide book has for it:`
-    : guide.length
-      ? `${why}I couldn't find anything in your guide book for this. Try naming the feeling, like "anxious" or "can't sleep".`
-      : `${why}Your guide book is still empty. Add a method that helps you, and I can bring it up when you need it.`;
-  return { content, data: { suggestions } };
 }

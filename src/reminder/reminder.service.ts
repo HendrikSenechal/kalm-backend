@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type Settings } from '../drizzle/schema';
 import { type NotificationType, PUSHED } from '../common/enums';
 import {
@@ -13,6 +8,7 @@ import {
   weekday,
   weekStart,
 } from '../common/dates';
+import { Repeating } from '../common/repeating';
 import { AiService } from '../assistant/ai.service';
 import { isLow, toneFor } from '../assistant/tone';
 import { CheckinService } from '../checkin/checkin.service';
@@ -61,11 +57,8 @@ const TIMES = {
  * daily ones of your settings are pushed; the others wait in the app.
  */
 @Injectable()
-export class ReminderService
-  implements OnApplicationBootstrap, OnModuleDestroy
-{
+export class ReminderService extends Repeating {
   private readonly logger = new Logger(ReminderService.name);
-  private timer?: NodeJS.Timeout;
   private busy = false;
 
   constructor(
@@ -80,15 +73,8 @@ export class ReminderService
     private readonly notifications: NotificationService,
     private readonly insight: InsightService,
     private readonly ai: AiService,
-  ) {}
-
-  onApplicationBootstrap() {
-    if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => void this.run(), EVERY_MS);
-  }
-
-  onModuleDestroy() {
-    clearInterval(this.timer);
+  ) {
+    super(EVERY_MS);
   }
 
   async run(now = localNow()): Promise<void> {

@@ -22,6 +22,7 @@ import { PlannerService } from '../planner/planner.service';
 import { QuitService } from '../quit/quit.service';
 import { habitNudge } from '../reminder/nudge';
 import { RoutineService } from '../routine/routine.service';
+import { type ResultOf } from '../types/result-of';
 import { UserService } from '../user/user.service';
 import { WorkoutService } from '../workout/workout.service';
 
@@ -31,6 +32,80 @@ const BIRTHDAY_DAYS = 7;
 
 const sum = (values: (number | null)[]) =>
   values.reduce<number>((total, value) => total + (value ?? 0), 0);
+
+type Friends = ResultOf<FriendService['getActive']>;
+
+const dueHabits = (
+  habits: ResultOf<HabitService['withCounts']>,
+  { pauses }: Settings,
+  day: string,
+) =>
+  habits
+    .filter((habit) => isDue(habit, day, habit.counts))
+    .map((habit) => ({
+      id: habit.id,
+      name: habit.name,
+      icon: habit.icon,
+      timeOfDay: habit.timeOfDay,
+      target: habit.target,
+      unit: habit.unit,
+      sport: habit.sport,
+      routineId: habit.routineId,
+      count: habit.counts[day] ?? 0,
+      done: isDone(habit, habit.counts, day),
+      week: weekProgress(habit, habit.counts, pauses, weekStart(day), day),
+      missed: missedInARow(habit, habit.counts, pauses, addDays(day, -1)),
+    }));
+
+const withLogs = (
+  routines: ResultOf<RoutineService['getFor']>,
+  logs: ResultOf<RoutineService['logs']>,
+) =>
+  routines.map((routine) => {
+    const log = logs.find(({ routineId }) => routineId === routine.id);
+    return {
+      ...routine,
+      done: log?.done ?? [],
+      completedAt: log?.completedAt ?? null,
+    };
+  });
+
+const eaten = (
+  meals: ResultOf<MealService['getRange']>,
+  water: { ml: number } | undefined,
+  { targets }: Settings,
+) => ({
+  meals: meals.map(({ id, kind, description, kcal }) => ({
+    id,
+    kind,
+    description,
+    kcal,
+  })),
+  kcal: sum(meals.map((meal) => meal.kcal)),
+  protein: sum(meals.map((meal) => meal.protein)),
+  carbs: sum(meals.map((meal) => meal.carbs)),
+  fat: sum(meals.map((meal) => meal.fat)),
+  waterMl: water?.ml ?? 0,
+  targets,
+});
+
+const friendsToSee = (friends: Friends) =>
+  toSee(friends)
+    .filter(({ overdue }) => overdue !== null && overdue >= 0)
+    .slice(0, FRIENDS_SHOWN)
+    .map((one) => ({
+      id: one.id,
+      name: one.name,
+      daysAgo: one.daysAgo,
+      path: pathOf(one),
+    }));
+
+const birthdaysSoon = (friends: Friends) =>
+  friends
+    .filter(
+      ({ birthdayIn }) => birthdayIn !== null && birthdayIn <= BIRTHDAY_DAYS,
+    )
+    .map(({ id, name, birthdayIn }) => ({ id, name, birthdayIn }));
 
 /** Everything on the Today screen, in one go. */
 @Injectable()
@@ -95,27 +170,7 @@ export class TodayService {
     const { settings } = profile;
     const paused = isPaused(settings.pauses, day);
 
-    const due = habits
-      .filter((habit) => isDue(habit, day, habit.counts))
-      .map((habit) => ({
-        id: habit.id,
-        name: habit.name,
-        icon: habit.icon,
-        timeOfDay: habit.timeOfDay,
-        target: habit.target,
-        unit: habit.unit,
-        sport: habit.sport,
-        routineId: habit.routineId,
-        count: habit.counts[day] ?? 0,
-        done: isDone(habit, habit.counts, day),
-        week: weekProgress(habit, habit.counts, settings.pauses, week, day),
-        missed: missedInARow(
-          habit,
-          habit.counts,
-          settings.pauses,
-          addDays(day, -1),
-        ),
-      }));
+    const due = dueHabits(habits, settings, day);
 
     return {
       day,
@@ -128,45 +183,12 @@ export class TodayService {
         ? null
         : (message ?? this.message(due, lastMood, settings)),
       habits: due.map(({ missed: _, ...habit }) => habit),
-      routines: routines.map((routine) => {
-        const log = logs.find(({ routineId }) => routineId === routine.id);
-        return {
-          ...routine,
-          done: log?.done ?? [],
-          completedAt: log?.completedAt ?? null,
-        };
-      }),
+      routines: withLogs(routines, logs),
       agenda,
-      food: {
-        meals: meals.map(({ id, kind, description, kcal }) => ({
-          id,
-          kind,
-          description,
-          kcal,
-        })),
-        kcal: sum(meals.map((meal) => meal.kcal)),
-        protein: sum(meals.map((meal) => meal.protein)),
-        carbs: sum(meals.map((meal) => meal.carbs)),
-        fat: sum(meals.map((meal) => meal.fat)),
-        waterMl: water?.ml ?? 0,
-        targets: settings.targets,
-      },
+      food: eaten(meals, water, settings),
       workouts,
-      friends: toSee(friends)
-        .filter(({ overdue }) => overdue !== null && overdue >= 0)
-        .slice(0, FRIENDS_SHOWN)
-        .map((one) => ({
-          id: one.id,
-          name: one.name,
-          daysAgo: one.daysAgo,
-          path: pathOf(one),
-        })),
-      birthdays: friends
-        .filter(
-          ({ birthdayIn }) =>
-            birthdayIn !== null && birthdayIn <= BIRTHDAY_DAYS,
-        )
-        .map(({ id, name, birthdayIn }) => ({ id, name, birthdayIn })),
+      friends: friendsToSee(friends),
+      birthdays: birthdaysSoon(friends),
       todos,
       goals,
       quits: quits.filter(({ onToday }) => onToday),
