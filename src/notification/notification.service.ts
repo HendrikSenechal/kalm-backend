@@ -38,7 +38,7 @@ export class NotificationService {
     @InjectDrizzle() private readonly db: DatabaseProvider,
     config: ConfigService,
   ) {
-    const push = config.get<PushConfig>('push')!;
+    const push = config.getOrThrow<PushConfig>('push');
     this.pushKey = push.publicKey && push.privateKey ? push.publicKey : '';
     if (this.pushKey) {
       webpush.setVapidDetails(push.subject, push.publicKey, push.privateKey);

@@ -74,8 +74,8 @@ export class StravaService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly jwt: JwtService,
     config: ConfigService,
   ) {
-    this.strava = config.get<StravaConfig>('strava')!;
-    this.apiUrl = config.get<string>('apiUrl')!;
+    this.strava = config.getOrThrow<StravaConfig>('strava');
+    this.apiUrl = config.getOrThrow<string>('apiUrl');
   }
 
   onApplicationBootstrap() {

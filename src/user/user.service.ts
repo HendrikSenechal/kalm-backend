@@ -34,7 +34,7 @@ export class UserService {
       name: row.name,
       colorMode: row.colorMode,
       settings: withDefaults(row.settings),
-      aiReady: hasAi(this.config.get<AiConfig>('ai')!),
+      aiReady: hasAi(this.config.getOrThrow<AiConfig>('ai')),
     };
   }
 

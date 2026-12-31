@@ -21,7 +21,7 @@ export class PhotoService {
     private readonly storage: StorageService,
     config: ConfigService,
   ) {
-    this.secret = config.get<AuthConfig>('auth')!.jwt.secret;
+    this.secret = config.getOrThrow<AuthConfig>('auth').jwt.secret;
   }
 
   /** Keeps a photo, and gives the name to find it back. */

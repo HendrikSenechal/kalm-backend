@@ -18,7 +18,7 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   // Anyone could sign tokens with an empty or guessable secret
-  if (config.get<AuthConfig>('auth')!.jwt.secret.length < 32) {
+  if (config.getOrThrow<AuthConfig>('auth').jwt.secret.length < 32) {
     throw new Error('AUTH_JWT_SECRET must be at least 32 characters');
   }
 
@@ -27,7 +27,7 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalFilters(new DrizzleQueryErrorFilter());
 
-  const cors = config.get<CorsConfig>('cors')!;
+  const cors = config.getOrThrow<CorsConfig>('cors');
   app.enableCors({ origin: cors.origins, maxAge: cors.maxAge });
   app.use(helmet());
 
@@ -44,7 +44,7 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, document);
   }
 
-  await app.listen(config.get<number>('port')!);
+  await app.listen(config.getOrThrow<number>('port'));
 }
 
 void bootstrap();

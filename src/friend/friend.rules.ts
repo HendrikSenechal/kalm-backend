@@ -39,7 +39,7 @@ const groupName = (group: string): string =>
  */
 export function toSee(friends: Friend[]): ToSee[] {
   const inGroup = friends.filter(({ group, withGroup }) => group && withGroup);
-  const groups = [...new Set(inGroup.map(({ group }) => group!))].map(
+  const groups = [...new Set(inGroup.flatMap(({ group }) => group ?? []))].map(
     (group): ToSee => {
       const only = inGroup.filter((friend) => friend.group === group);
       const rhythms = only.flatMap(({ everyDays }) => everyDays ?? []);

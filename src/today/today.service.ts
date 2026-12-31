@@ -246,10 +246,12 @@ export class TodayService {
       ...anchorsOn(settings.rhythm.anchors, moved, day),
       // After midnight it's the last of the day
       { name: 'Bedtime', time: bed && bed < '12:00' ? '23:59' : bed },
-    ].filter((moment) => moment.time !== null && moment.time > time);
-    const [next] = moments.sort((a, b) => a.time!.localeCompare(b.time!));
+    ].flatMap(({ name, time: at }) =>
+      at !== null && at > time ? [{ name, time: at }] : [],
+    );
+    const [next] = moments.sort((a, b) => a.time.localeCompare(b.time));
     return next
-      ? { name: next.name, time: next.name === 'Bedtime' ? bed! : next.time! }
+      ? { name: next.name, time: next.name === 'Bedtime' ? bed! : next.time }
       : null;
   }
 }

@@ -27,7 +27,7 @@ export class StorageService {
   private readonly bucket: S3Client | null;
 
   constructor(configService: ConfigService) {
-    this.config = configService.get<StorageConfig>('storage')!;
+    this.config = configService.getOrThrow<StorageConfig>('storage');
     const { endpoint, accessKeyId, secretAccessKey, bucket } = this.config;
     this.bucket =
       endpoint && accessKeyId && secretAccessKey && bucket

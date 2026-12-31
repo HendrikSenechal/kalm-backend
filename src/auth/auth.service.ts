@@ -25,7 +25,7 @@ export class AuthService {
   ) {}
 
   async hashPassword(password: string): Promise<string> {
-    const authConfig = this.configService.get<AuthConfig>('auth')!;
+    const authConfig = this.configService.getOrThrow<AuthConfig>('auth');
 
     return argon2.hash(password, {
       type: argon2.argon2id,
@@ -42,7 +42,7 @@ export class AuthService {
   // A remembered device gets a long-lived token; the account is still
   // checked on every request
   signJwt(account: User, remember = false): string {
-    const { jwt } = this.configService.get<AuthConfig>('auth')!;
+    const { jwt } = this.configService.getOrThrow<AuthConfig>('auth');
     return this.jwtService.sign(
       { sub: account.id, email: account.email, ver: account.tokenVersion },
       {

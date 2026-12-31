@@ -16,7 +16,8 @@ export const drizzleProvider = [
     provide: DrizzleAsyncProvider,
     inject: [ConfigService],
     useFactory: (configService: ConfigService<ServerConfig>) => {
-      const databaseConfig = configService.get<DatabaseConfig>('database')!;
+      const databaseConfig =
+        configService.getOrThrow<DatabaseConfig>('database');
       const pool = mysql.createPool({
         uri: databaseConfig.url,
         connectionLimit: 5,

@@ -39,8 +39,8 @@ export function howItGoes(
       ({ day }) => day,
     );
     return {
-      now: now.map((day) => day[key]!),
-      before: before.map((day) => day[key]!),
+      now: now.flatMap((day) => day[key] ?? []),
+      before: before.flatMap((day) => day[key] ?? []),
     };
   };
   const signs: string[] = [];

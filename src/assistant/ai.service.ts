@@ -78,7 +78,7 @@ export class AiService {
   private lastUse: LastUseDto | null = null;
 
   constructor(config: ConfigService) {
-    const ai = config.get<AiConfig>('ai')!;
+    const ai = config.getOrThrow<AiConfig>('ai');
     const { apiKey, model } = ai;
     this.model = model;
     this.free = new FreeModels(ai);

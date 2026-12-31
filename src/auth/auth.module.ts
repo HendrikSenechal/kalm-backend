@@ -11,7 +11,7 @@ import { ServerConfig, AuthConfig } from '../config/configuration';
       inject: [ConfigService],
       global: true,
       useFactory: (configService: ConfigService<ServerConfig>) => {
-        const authConfig = configService.get<AuthConfig>('auth')!;
+        const authConfig = configService.getOrThrow<AuthConfig>('auth');
 
         return {
           secret: authConfig.jwt.secret,

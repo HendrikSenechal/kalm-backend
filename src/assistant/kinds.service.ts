@@ -64,7 +64,7 @@ interface Kind {
   read?(userId: number, key: Key): Promise<Values | null>;
   /** Checked like its own screen's form; the id when it's new. */
   save(userId: number, key: Key, values: Values): Promise<unknown>;
-  remove?(userId: number, key: Key): Promise<void>;
+  remove?(userId: number, id: number, key: Key): Promise<void>;
   /** What a new one has when nothing is said about it. */
   defaults?(): Values;
 }
@@ -155,8 +155,10 @@ export class KindsService {
     await this.kinds[kind].save(userId, key, values);
   }
 
-  async remove(userId: number, kind: KindName, key: Key): Promise<void> {
-    await this.kinds[kind].remove!(userId, key);
+  async remove(userId: number, name: KindName, key: Key): Promise<void> {
+    const kind = this.kinds[name];
+    if (!kind.remove || !key.id) throw new NotFoundException('No such item');
+    await kind.remove(userId, key.id, key);
   }
 
   private readonly kinds: Record<KindName, Kind> = {
@@ -168,7 +170,7 @@ export class KindsService {
           ? this.planner.update(userId, id, dto)
           : this.planner.create(userId, dto);
       },
-      remove: (userId, { id }) => this.planner.remove(userId, id!),
+      remove: (userId, id) => this.planner.remove(userId, id),
       defaults: () => ({ day: today(), done: false }),
     },
     todo: {
@@ -183,7 +185,7 @@ export class KindsService {
           ? this.goals.updateTodo(userId, id, dto)
           : this.goals.createTodo(userId, dto);
       },
-      remove: (userId, { id }) => this.goals.removeTodo(userId, id!),
+      remove: (userId, id) => this.goals.removeTodo(userId, id),
       defaults: () => ({ done: false }),
     },
     goal: {
@@ -194,7 +196,7 @@ export class KindsService {
           ? this.goals.updateGoal(userId, id, dto)
           : this.goals.createGoal(userId, dto);
       },
-      remove: (userId, { id }) => this.goals.removeGoal(userId, id!),
+      remove: (userId, id) => this.goals.removeGoal(userId, id),
       defaults: () => ({ term: 'medium', done: false }),
     },
     idea: this.listKind('ideas'),
@@ -207,7 +209,7 @@ export class KindsService {
           id ?? null,
           await toDto(SaveNoteDto, values),
         ),
-      remove: (userId, { id }) => this.ideas.removeNote(userId, id!),
+      remove: (userId, id) => this.ideas.removeNote(userId, id),
       defaults: () => ({ done: false }),
     },
     note_list: {
@@ -218,7 +220,7 @@ export class KindsService {
           ? this.ideas.updateList(userId, `n${id}`, dto)
           : this.ideas.createList(userId, dto);
       },
-      remove: (userId, { id }) => this.ideas.removeList(userId, `n${id!}`),
+      remove: (userId, id) => this.ideas.removeList(userId, `n${id}`),
     },
     habit: {
       // Without the counts: a workout from Strava may be behind them
@@ -230,7 +232,7 @@ export class KindsService {
           ? this.habits.update(userId, id, dto)
           : this.habits.create(userId, dto);
       },
-      remove: (userId, { id }) => this.habits.remove(userId, id!),
+      remove: (userId, id) => this.habits.remove(userId, id),
       defaults: () => ({
         icon: 'star',
         timeOfDay: 'anytime',
@@ -269,7 +271,7 @@ export class KindsService {
           ? this.routines.update(userId, id, dto)
           : this.routines.create(userId, dto);
       },
-      remove: (userId, { id }) => this.routines.remove(userId, id!),
+      remove: (userId, id) => this.routines.remove(userId, id),
       defaults: () => ({ timeOfDay: 'anytime' }),
     },
     planned_day: {
@@ -345,7 +347,7 @@ export class KindsService {
           ? this.checkins.update(userId, id, dto)
           : this.checkins.create(userId, dto);
       },
-      remove: (userId, { id }) => this.checkins.remove(userId, id!),
+      remove: (userId, id) => this.checkins.remove(userId, id),
       defaults: () => ({ ...rightNow(), moment: 'other', tags: [] }),
     },
     journal: {
@@ -356,7 +358,7 @@ export class KindsService {
           ? this.journal.update(userId, id, dto)
           : this.journal.create(userId, dto);
       },
-      remove: (userId, { id }) => this.journal.remove(userId, id!),
+      remove: (userId, id) => this.journal.remove(userId, id),
       defaults: () => ({ ...rightNow(), moment: 'other' }),
     },
     sleep: {
@@ -395,7 +397,7 @@ export class KindsService {
           ? this.meals.update(userId, id, dto)
           : this.meals.create(userId, dto);
       },
-      remove: (userId, { id }) => this.meals.remove(userId, id!),
+      remove: (userId, id) => this.meals.remove(userId, id),
       defaults: () => ({ ...rightNow(), kind: 'snack', rushed: false }),
     },
     water: {
@@ -421,7 +423,7 @@ export class KindsService {
           ? this.workouts.update(userId, id, dto)
           : this.workouts.create(userId, dto);
       },
-      remove: (userId, { id }) => this.workouts.remove(userId, id!),
+      remove: (userId, id) => this.workouts.remove(userId, id),
       defaults: rightNow,
     },
     friend: {
@@ -432,7 +434,7 @@ export class KindsService {
           ? this.friends.update(userId, id, dto)
           : this.friends.create(userId, dto);
       },
-      remove: (userId, { id }) => this.friends.remove(userId, id!),
+      remove: (userId, id) => this.friends.remove(userId, id),
     },
     hangout: {
       list: async (userId, from, to) =>
@@ -446,7 +448,7 @@ export class KindsService {
           await toDto(SaveHangoutDto, values),
           id ?? undefined,
         ),
-      remove: (userId, { id }) => this.friends.removeHangout(userId, id!),
+      remove: (userId, id) => this.friends.removeHangout(userId, id),
       defaults: () => ({ day: today(), kind: 'in_person' }),
     },
     guide: {
@@ -462,7 +464,7 @@ export class KindsService {
           ? this.guide.update(userId, id, dto)
           : this.guide.create(userId, dto);
       },
-      remove: (userId, { id }) => this.guide.remove(userId, id!),
+      remove: (userId, id) => this.guide.remove(userId, id),
       defaults: () => ({ type: 'method', steps: [], tags: [], source: 'me' }),
     },
     letting_go: {
@@ -473,7 +475,7 @@ export class KindsService {
           ? this.quits.update(userId, id, dto)
           : this.quits.create(userId, dto);
       },
-      remove: (userId, { id }) => this.quits.remove(userId, id!),
+      remove: (userId, id) => this.quits.remove(userId, id),
       defaults: () => ({ startDay: today(), onToday: true, archived: false }),
     },
     letting_go_log: {
@@ -494,8 +496,8 @@ export class KindsService {
           ? this.quits.updateLog(userId, lettingGoId!, id, dto)
           : this.quits.addLog(userId, lettingGoId!, dto);
       },
-      remove: (userId, { id, lettingGoId }) =>
-        this.quits.removeLog(userId, lettingGoId!, id!),
+      remove: (userId, id, { lettingGoId }) =>
+        this.quits.removeLog(userId, lettingGoId!, id),
       defaults: () => ({ ...rightNow(), triggers: [] }),
     },
     settings: {
@@ -543,7 +545,7 @@ export class KindsService {
           ? this.ideas.update(userId, name, id, dto)
           : this.ideas.create(userId, name, dto);
       },
-      remove: (userId, { id }) => this.ideas.remove(userId, name, id!),
+      remove: (userId, id) => this.ideas.remove(userId, name, id),
       defaults: () => ({ done: false }),
     };
   }
