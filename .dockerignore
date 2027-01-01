@@ -1,0 +1,15 @@
+# Only what the build needs; never settings, photos or dumps
+.git
+.env
+.env.*
+node_modules
+dist
+release
+coverage
+uploads
+backups
+*.log
+*.tsbuildinfo
+docker-compose.yml
+Dockerfile
+.dockerignore

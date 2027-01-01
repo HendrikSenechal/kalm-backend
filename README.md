@@ -68,5 +68,11 @@ the settings of `.env.example` as environment variables. With
 `RUN_MIGRATIONS=true` it makes its own tables. Use new secrets there, not the
 ones of `.env.dev`, and run `pnpm db:seed` once against that database.
 
+Or as a container, with the `Dockerfile`: the same settings, persistent storage
+on `/data/uploads` for the photos, and `/api/health/ping` to see whether it runs.
+Run only one at a time. To make the account there: `node dist/drizzle/seed.js`
+in the container, with `SEED_*` set. On MySQL 8 without TLS, which is only fine on
+a private network, `DATABASE_URL` ends in `?allowPublicKeyRetrieval=true`.
+
 The reminders and the hourly Garmin import run inside the app, so the hosting
 has to keep it running, also when nobody visits.
