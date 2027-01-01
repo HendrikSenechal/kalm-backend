@@ -41,9 +41,9 @@ const shortDay = (day: string) => `${formatDay(day).slice(0, 3)} ${day}`;
 
 const weekAgo = ({ today }: PlanningData) => addDays(today, -6);
 
-/** Without those a workout from Strava may be behind. */
-const shownHabits = ({ habits, hasStrava }: PlanningData) =>
-  habits.filter(({ sport }) => !(hasStrava && sport));
+/** Without those a workout from Garmin may be behind. */
+const shownHabits = ({ habits, hasGarmin }: PlanningData) =>
+  habits.filter(({ sport }) => !(hasGarmin && sport));
 
 export function planningNeeds(data: PlanningData): string[] {
   const { settings, facts, goals, todos, items, to, today } = data;
@@ -226,7 +226,7 @@ export function planningPicture(
   needs: string[],
   draft: Block[],
 ) {
-  const { from, to, start, today, settings, before, hasStrava } = data;
+  const { from, to, start, today, settings, before, hasGarmin } = data;
   return {
     needs,
     draft: dayRange(from, to).map((day) => ({
@@ -277,9 +277,9 @@ export function planningPicture(
     })),
     lastFourWeeks: byDay(start, today, {
       ...data,
-      workouts: hasStrava ? [] : data.workouts,
+      workouts: hasGarmin ? [] : data.workouts,
     }).map(({ known }) => known),
-    ...(hasStrava && {
+    ...(hasGarmin && {
       sport: 'Kept out of your sight: draw no conclusions about it',
     }),
   };

@@ -77,16 +77,16 @@ export class LookService {
 
   /** What the planner lists as still missing that week. */
   private async missing(userId: number, day: string) {
-    const [items, { hasStrava }] = await Promise.all([
+    const [items, { hasGarmin }] = await Promise.all([
       this.suggestions.forWeek(userId, day),
       this.insight.facts(userId, addDays(today(), -WORKOUT_DAYS), today()),
     ]);
     return {
       items: items
-        // Nothing from Strava goes to the AI (its API agreement)
+        // Nothing from Garmin goes to the AI
         .filter(
           ({ kind, topic }) =>
-            !hasStrava || (kind !== 'sport' && topic !== 'sport'),
+            !hasGarmin || (kind !== 'sport' && topic !== 'sport'),
         )
         .map(({ title, why, times, minutes }) => ({
           title,

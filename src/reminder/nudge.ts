@@ -12,3 +12,21 @@ export function habitNudge(name: string, missed: number, tone: Tone): string {
     ? `${name} has been quiet for a bit. No pressure, a small start is enough.`
     : `Time for ${name}, whenever you're ready.`;
 }
+
+/** What's said before bedtime when the last nights were late. */
+export function bedtimeNudge(
+  bed: string,
+  { inARow, last }: { inARow: number; last: string | null },
+  tone: Tone,
+): string {
+  if (!inARow) {
+    return `Bedtime is at ${bed}. Dim the lights and put the screens away.`;
+  }
+  if (tone === 'direct') {
+    return `${inARow} late nights in a row, the last one at ${last}. You chose ${bed} for a reason: put the screens away now, or pick a bedtime you'll keep.`;
+  }
+  if (tone === 'balanced') {
+    return `${inARow} late nights in a row, the last one at ${last}. What can wait until tomorrow? Half an hour earlier already counts.`;
+  }
+  return `Bedtime is at ${bed}, and the last one was at ${last}. A bit earlier tonight is enough.`;
+}

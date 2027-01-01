@@ -10,6 +10,8 @@ import { PlannerController } from '../planner/planner.controller';
 import { RoutineController } from '../routine/routine.controller';
 import { type Session } from '../types/auth';
 import { UserController } from '../user/user.controller';
+import { GarminController } from '../workout/garmin.controller';
+import { WorkoutController } from '../workout/workout.controller';
 import { PlannedDayController } from './planned-day.controller';
 import { PlannedDayService } from './planned-day.service';
 
@@ -19,6 +21,9 @@ const WATCHED = new Set<unknown>([
   RoutineController,
   AssistantController,
   PlannedDayController,
+  // A workout ticks off what was planned
+  WorkoutController,
+  GarminController,
   // The fixed moments, and blocks around appointments
   UserController,
 ]);

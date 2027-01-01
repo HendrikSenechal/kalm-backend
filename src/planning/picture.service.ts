@@ -36,8 +36,8 @@ const ENOUGH_OF_WEEK = 3;
 
 /**
  * What the assistant needs to know to plan for you: how it goes lately, and
- * the last four weeks from the journal and everything you track. Nothing from
- * Strava: its agreement doesn't allow it to go to an AI.
+ * the last four weeks from the journal and everything you track.
+ * The workouts from Garmin are left out: they don't go to an AI.
  */
 @Injectable()
 export class PictureService {
@@ -107,7 +107,7 @@ export class PictureService {
 
   /** A week to look back on, with the ones before to compare it with. */
   async forReport(userId: number, from: string, week: string, end: string) {
-    const [tracked, habits, logs, planned, { goals, todos }, { hasStrava }] =
+    const [tracked, habits, logs, planned, { goals, todos }, { hasGarmin }] =
       await Promise.all([
         this.tracked(userId, from, end),
         this.habits.withCounts(userId, from, addDays(week, 6)),
@@ -127,7 +127,7 @@ export class PictureService {
         planned,
         goals,
         todos,
-        hasStrava,
+        hasGarmin,
       },
       today(),
     );
@@ -146,7 +146,7 @@ export class PictureService {
     const [
       tracked,
       lately,
-      { days: facts, hasStrava },
+      { days: facts, hasGarmin },
       dayPlans,
       habits,
       logs,
@@ -179,7 +179,7 @@ export class PictureService {
       start,
       lately,
       facts,
-      hasStrava,
+      hasGarmin,
       dayPlans,
       habits,
       logs,

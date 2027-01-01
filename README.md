@@ -30,7 +30,7 @@ one. Your sign-in is `SEED_EMAIL` and `SEED_PASSWORD` there.
 |---|---|
 | `ANTHROPIC_API_KEY` | The free tiers of Gemini and Groq do the work (next row), except looking things up on the trusted sites. With this key only Claude is used. Set a monthly spend limit in the Claude Console. |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Also without a Claude key, the assistant only looks things up in your guide book by feeling, and plans simple sentences with a day and a time (`src/assistant/quick-plan.ts`); no meal estimates, photos or files. Gemini alone reads photos and PDFs. `GET /api/status` (Settings, AI status) shows how each is doing. |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | No Strava import. |
+| `GARMIN_API_KEY` | No Garmin import. Make one at https://connect.garmin.com/app/settings/personalApiToken; it works for a year at most, then make a new one, restart, and change its date in the settings. |
 | `VAPID_*` | No push; reminders still show in the app. |
 | `R2_*` | Photos are kept in the folder `uploads` instead of a Cloudflare R2 bucket. |
 
@@ -45,8 +45,8 @@ app can work out itself never goes to an AI: simple sentences with a day and a t
 "plan my week" means (`plan-range.ts`), and what overlaps (`overlaps.ts`).
 
 What goes to the AI (Claude, or else Gemini and Groq) is in `src/assistant/assistant.prompt.ts`
-and `context.service.ts`, and what its tools read. Strava workouts are left
-out, as Strava's API terms don't allow using them with AI. Words that point to
+and `context.service.ts`, and what its tools read. Workouts from Garmin
+are left out. Words that point to
 a crisis are caught in `src/assistant/crisis.ts`, before any AI.
 
 The weekly report (`src/report`) is written from Monday 9:00 on about the week before, or when asked on
@@ -68,5 +68,5 @@ the settings of `.env.example` as environment variables. With
 `RUN_MIGRATIONS=true` it makes its own tables. Use new secrets there, not the
 ones of `.env.dev`, and run `pnpm db:seed` once against that database.
 
-The reminders and the hourly Strava import run inside the app, so the hosting
+The reminders and the hourly Garmin import run inside the app, so the hosting
 has to keep it running, also when nobody visits.

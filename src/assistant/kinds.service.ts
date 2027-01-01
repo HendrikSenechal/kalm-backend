@@ -249,7 +249,7 @@ export class KindsService {
       remove: (userId, id) => this.ideas.removeList(userId, `n${id}`),
     },
     habit: {
-      // Without the counts: a workout from Strava may be behind them
+      // Without the counts: a workout from Garmin may be behind them
       list: async (userId) =>
         (await this.habits.getAll(userId)).map(({ week: _, ...row }) => row),
       save: async (userId, { id }, values) => {
@@ -481,10 +481,10 @@ export class KindsService {
         ),
     },
     workout: {
-      // Nothing from Strava goes to the AI (its API agreement)
+      // Nothing from Garmin goes to the AI
       list: async (userId, from, to) =>
         (await this.workouts.getRange(userId, from, to)).filter(
-          ({ fromStrava }) => !fromStrava,
+          ({ fromGarmin }) => !fromGarmin,
         ),
       save: async (userId, { id }, values) => {
         const dto = await toDto(SaveWorkoutDto, values);

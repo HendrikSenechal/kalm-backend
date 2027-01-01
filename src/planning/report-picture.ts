@@ -9,7 +9,7 @@ const MOST_TODOS = 20;
 
 /** A week to look back on, with the ones before to compare it with. */
 export function reportPicture(data: ReportData, today: string) {
-  const { from, week, end, settings, goals, todos, hasStrava } = data;
+  const { from, week, end, settings, goals, todos, hasGarmin } = data;
   // Today isn't over yet
   const last = end === today ? addDays(end, -1) : end;
   const inWeek = <T extends { day: string }>(rows: T[]) =>
@@ -28,7 +28,7 @@ export function reportPicture(data: ReportData, today: string) {
         (pause) => pause.from <= end && (!pause.to || pause.to >= week),
       ),
       habits: data.habits
-        .filter(({ sport }) => !(hasStrava && sport))
+        .filter(({ sport }) => !(hasGarmin && sport))
         .map((habit) => {
           const { done, soFar } = weekProgress(
             habit,
@@ -80,13 +80,13 @@ export function reportPicture(data: ReportData, today: string) {
         .filter(({ done }) => !done)
         .slice(0, MOST_TODOS)
         .map(({ title, day: by }) => ({ title, by })),
-      ...(hasStrava && {
+      ...(hasGarmin && {
         sport: 'Kept out of your sight: draw no conclusions about it',
       }),
     },
     days: byDay(from, end, {
       ...data,
-      workouts: hasStrava ? [] : data.workouts,
+      workouts: hasGarmin ? [] : data.workouts,
     }),
   };
 }

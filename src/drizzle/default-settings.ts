@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: 'learning', name: 'Learning' },
   ],
   goalText: null,
+  garminKeyExpires: null,
   calendars: [],
   calendarBlocks: [],
 };

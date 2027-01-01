@@ -12,12 +12,13 @@ import { Repeating } from '../common/repeating';
 import { AiService } from '../ai/ai.service';
 import { isLow, toneFor } from '../assistant/tone';
 import { CheckinService } from '../checkin/checkin.service';
+import { lateNights } from '../checkin/night.rules';
 import { pathOf, toSee } from '../friend/friend.rules';
 import { FriendService } from '../friend/friend.service';
 import { GoalService } from '../goal/goal.service';
 import { HabitService } from '../habit/habit.service';
 import { isDone, isDue, isPaused, missedInARow } from '../habit/habit.rules';
-import { InsightService } from '../insight/insight.service';
+import { InsightService, rhythmFor } from '../insight/insight.service';
 import {
   NotificationService,
   type NotifyInput,
@@ -27,13 +28,16 @@ import { RoutineService } from '../routine/routine.service';
 import { isMilestone } from '../quit/quit.rules';
 import { QuitService } from '../quit/quit.service';
 import { UserService } from '../user/user.service';
-import { habitNudge } from './nudge';
+import { keyNotice } from '../workout/garmin-key';
+import { bedtimeNudge, habitNudge } from './nudge';
 import { checkupTime, isTime, movedAlong, windDownNow } from './reminder.rules';
 
 const EVERY_MS = 60 * 1000;
 const LOOK_BACK_DAYS = 30;
 // Days of the same before it's called a pattern
 const PATTERN_DAYS = 3;
+// Longer ago says little about tonight
+const RECENT_NIGHTS = 7;
 // Not asked for: these leave room for the ones that are
 const EXTRA: NotificationType[] = ['pattern', 'friend', 'weekly', 'milestone'];
 const KEPT_FREE = 2;
@@ -50,6 +54,8 @@ const TIMES = {
   friend: '17:30',
   weekly: '18:00',
 };
+// From then until then: also when the app was off in the morning
+const KEY_HOURS = ['10:00', '21:00'];
 
 /**
  * Looks every minute whether there's something to remind you of. Nothing
@@ -127,7 +133,8 @@ export class ReminderService extends Repeating {
       ...(await this.routineReminder(userId, settings, 'evening', day, now)),
       ...(await this.todoReminders(userId, day, now)),
       ...(await this.habitReminders(userId, settings, lastMood, day, now)),
-      ...this.windDown(settings, day, now),
+      ...(await this.windDown(userId, settings, lastMood, day, now)),
+      ...this.garminKey(settings, day, now),
       ...(await this.milestones(userId, day, now)),
       ...(await this.friendReminders(userId, day, now)),
       ...(await this.patterns(userId, day, now)),
@@ -329,20 +336,57 @@ export class ReminderService extends Repeating {
       }));
   }
 
-  private windDown(
+  // Only on your phone when bedtime keeps slipping
+  private async windDown(
+    userId: number,
     settings: Settings,
+    lastMood: number | null,
+    day: string,
+    now: string,
+  ): Promise<NotifyInput[]> {
+    const night = windDownNow(settings, day, now);
+    if (!night) return [];
+    const nights = await this.checkins.getSleep(
+      userId,
+      addDays(night.wakeDay, -RECENT_NIGHTS),
+      addDays(night.wakeDay, -1),
+    );
+    const late = lateNights(
+      nights.map((row) => ({
+        bedtime: row.bedtime,
+        goal: rhythmFor(settings, row.day).bed,
+      })),
+    );
+    return [
+      {
+        type: late.inARow >= PATTERN_DAYS ? 'sleep' : 'winddown',
+        key: `winddown-${night.wakeDay}`,
+        title: 'Time to wind down',
+        body: bedtimeNudge(
+          night.bed,
+          late,
+          toneFor(late.inARow, lastMood, settings.maxTone),
+        ),
+        path: late.inARow ? '/track/sleep' : '/',
+      },
+    ];
+  }
+
+  private garminKey(
+    { garminKeyExpires }: Settings,
     day: string,
     now: string,
   ): NotifyInput[] {
-    const night = windDownNow(settings, day, now);
-    if (!night) return [];
+    const notice = keyNotice(garminKeyExpires, day);
+    if (!notice || now < KEY_HOURS[0] || now >= KEY_HOURS[1]) return [];
+    const { stage, title, body } = notice;
     return [
       {
-        type: 'winddown',
-        key: `winddown-${night.wakeDay}`,
-        title: 'Time to wind down',
-        body: `Bedtime is at ${night.bed}. Dim the lights and put the screens away.`,
-        path: '/',
+        type: 'key',
+        key: `key-${garminKeyExpires}-${stage}`,
+        title,
+        body,
+        path: '/settings#garmin',
       },
     ];
   }

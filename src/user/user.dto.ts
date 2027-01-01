@@ -244,6 +244,7 @@ export class SettingsDto implements Settings {
   areas: AreaDto[];
 
   @OptionalText(1000) goalText: string | null = null;
+  @Nullable() @IsDay() garminKeyExpires: string | null = null;
 
   @IsArray()
   @ArrayMaxSize(10)

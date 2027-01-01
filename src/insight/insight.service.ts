@@ -96,14 +96,14 @@ export class InsightService {
       });
     return {
       days,
-      // Strava's data may not go to an AI (its API agreement)
-      hasStrava: workouts.some(({ fromStrava }) => fromStrava),
+      // Garmin's workouts stay between you and the app, so not to an AI
+      hasGarmin: workouts.some(({ fromGarmin }) => fromGarmin),
     };
   }
 
   /**
    * Everything tracked next to its goal, for the chart; without what comes
-   * from Strava `forAi`.
+   * from Garmin `forAi`.
    */
   async goalLines(userId: number, from: string, to: string, forAi = false) {
     const [
@@ -142,7 +142,7 @@ export class InsightService {
           .map(({ day }) => day),
       })),
     );
-    const hidden = forAi && workouts.some(({ fromStrava }) => fromStrava);
+    const hidden = forAi && workouts.some(({ fromGarmin }) => fromGarmin);
     return goalLines(
       {
         habits: habits.filter(({ sport }) => !(hidden && sport)),
@@ -171,13 +171,13 @@ export class InsightService {
 
   /** The patterns in the last two months. */
   async insights(userId: number, forAi = false) {
-    const { days, hasStrava } = await this.facts(
+    const { days, hasGarmin } = await this.facts(
       userId,
       addDays(today(), 1 - INSIGHT_DAYS),
       today(),
     );
     return findInsights(days).filter(
-      ({ key }) => !(forAi && hasStrava && key.startsWith('workout')),
+      ({ key }) => !(forAi && hasGarmin && key.startsWith('workout')),
     );
   }
 
@@ -197,8 +197,8 @@ export class InsightService {
         this.workouts.getRange(userId, from, today()),
       ],
     );
-    // Habits done by a workout say something about Strava's data too
-    const hidden = forAi && workouts.some(({ fromStrava }) => fromStrava);
+    // Habits done by a workout say something about Garmin's data too
+    const hidden = forAi && workouts.some(({ fromGarmin }) => fromGarmin);
     const habits = all.filter(({ sport }) => !(hidden && sport));
     const weeks = Array.from({ length: TREND_WEEKS }, (_, index) => {
       const start = addDays(from, index * 7);

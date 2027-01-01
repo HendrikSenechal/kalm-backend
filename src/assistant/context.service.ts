@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { CheckinService } from '../checkin/checkin.service';
+import { lateNights } from '../checkin/night.rules';
 import { addDays, localNow, today, weekStart } from '../common/dates';
 import { FriendService } from '../friend/friend.service';
 import { GoalService } from '../goal/goal.service';
 import { HabitService } from '../habit/habit.service';
 import { IdeaService } from '../idea/idea.service';
-import { InsightService } from '../insight/insight.service';
+import { InsightService, rhythmFor } from '../insight/insight.service';
 import { MealService } from '../meal/meal.service';
 import { PlannerService } from '../planner/planner.service';
 import { PictureService } from '../planning/picture.service';
@@ -98,8 +99,16 @@ export class ContextService {
       this.friends.getNames(userId),
       this.ideas.getOwnLists(userId),
     ]);
-    const habits = habitsThisWeek(allHabits, settings, day, facts.hasStrava);
-    const skipped = Math.max(0, ...habits.map((habit) => habit.skippedInARow));
+    const habits = habitsThisWeek(allHabits, settings, day, facts.hasGarmin);
+    const withGoal = nights.map((night) => ({
+      ...night,
+      goal: rhythmFor(settings, night.day).bed,
+    }));
+    const late = lateNights(withGoal).inARow;
+    const skipped = Math.max(
+      late,
+      ...habits.map((habit) => habit.skippedInARow),
+    );
     return {
       now: localNow(),
       days: namedDaysFrom(day, until),
@@ -117,7 +126,8 @@ export class ContextService {
         ...recently({
           lately,
           moods,
-          nights,
+          nights: withGoal,
+          lateNights: late,
           facts,
           habits,
           patterns,

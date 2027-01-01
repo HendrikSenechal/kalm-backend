@@ -10,7 +10,7 @@ export class LoggerMiddleware implements NestMiddleware {
     res.on('finish', () => {
       const statusCode = res.statusCode;
 
-      // Not the query (Strava's codes), nor the calendar feed's secret
+      // Not the query, nor the calendar feed's secret
       const path = req.originalUrl
         .split('?')[0]
         .replace(/(calendar-feed\/)[\w-]+\.ics/, '$1***.ics');

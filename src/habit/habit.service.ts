@@ -17,6 +17,7 @@ import {
 } from '../drizzle/schema';
 import { UserService } from '../user/user.service';
 import { addDays, dayRange, today, weekStart } from '../common/dates';
+import { isSameSport } from '../common/sport';
 import { assertFound } from '../common/found';
 import {
   type Counts,
@@ -106,7 +107,7 @@ export class HabitService {
         .forEach((log) => add(log.day, log.count));
       if (row.sport) {
         workouts
-          .filter(({ type }) => type.toLowerCase() === row.sport!.toLowerCase())
+          .filter(({ type }) => isSameSport(type, row.sport!))
           .forEach(({ day }) => add(day, 1));
       }
       if (row.routineId) {

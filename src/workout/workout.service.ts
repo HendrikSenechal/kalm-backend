@@ -6,13 +6,18 @@ import {
 } from '../drizzle/drizzle.provider';
 import { workout } from '../drizzle/schema';
 import { assertFound } from '../common/found';
+import { isSameSport } from '../common/sport';
+import { PlannerService } from '../planner/planner.service';
 import { SaveWorkoutDto } from './workout.dto';
 
 const FIXED_TYPES = ['running', 'cycling', 'walking', 'football'];
 
 @Injectable()
 export class WorkoutService {
-  constructor(@InjectDrizzle() private readonly db: DatabaseProvider) {}
+  constructor(
+    @InjectDrizzle() private readonly db: DatabaseProvider,
+    private readonly planner: PlannerService,
+  ) {}
 
   async getRange(userId: number, from: string, to: string) {
     const rows = await this.db
@@ -20,9 +25,9 @@ export class WorkoutService {
       .from(workout)
       .where(and(eq(workout.userId, userId), between(workout.day, from, to)))
       .orderBy(desc(workout.day), desc(workout.time), desc(workout.id));
-    return rows.map(({ userId: _, stravaId, ...row }) => ({
+    return rows.map(({ userId: _, garminId, ...row }) => ({
       ...row,
-      fromStrava: stravaId !== null,
+      fromGarmin: garminId !== null,
     }));
   }
 
@@ -37,20 +42,41 @@ export class WorkoutService {
   }
 
   async create(userId: number, dto: SaveWorkoutDto): Promise<{ id: number }> {
+    const row = toRow(dto);
     const [{ id }] = await this.db
       .insert(workout)
-      .values({ ...toRow(dto), userId })
+      .values({ ...row, userId })
       .$returningId();
+    await this.tickOff(userId, row);
     return { id };
   }
 
   async update(userId: number, id: number, dto: SaveWorkoutDto) {
+    const row = toRow(dto);
+    const [before] = await this.db
+      .select({ type: workout.type, day: workout.day })
+      .from(workout)
+      .where(and(eq(workout.id, id), eq(workout.userId, userId)));
     assertFound(
       await this.db
         .update(workout)
-        .set(toRow(dto))
+        .set(row)
         .where(and(eq(workout.id, id), eq(workout.userId, userId))),
     );
+    // Not with every change: what you unticked stays so
+    if (before.type !== row.type || before.day !== row.day) {
+      await this.tickOff(userId, row);
+    }
+  }
+
+  /** What you planned as this workout that day is done, whatever the time. */
+  async tickOff(
+    userId: number,
+    done: { type: string; day: string; time: string },
+  ): Promise<void> {
+    const that = await this.getRange(userId, done.day, done.day);
+    const times = that.filter(({ type }) => isSameSport(type, done.type));
+    await this.planner.tickOffSport(userId, done, times.length);
   }
 
   async remove(userId: number, id: number): Promise<void> {

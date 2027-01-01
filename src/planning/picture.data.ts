@@ -44,7 +44,7 @@ interface Common extends Tracked {
   todos: ResultOf<GoalService['getAll']>['todos'];
   guide: ResultOf<GuideService['getAll']>;
   /** Then nothing about sport may go to an AI */
-  hasStrava: boolean;
+  hasGarmin: boolean;
 }
 
 export interface PlanningData

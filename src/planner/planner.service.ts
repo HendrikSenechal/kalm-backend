@@ -21,6 +21,7 @@ import { UserService } from '../user/user.service';
 import { CalendarReaderService } from './calendar-reader.service';
 import { type AnchorDay } from './anchors';
 import { AnchorTimeDto, SavePlannerItemDto } from './planner.dto';
+import { plannedAs } from './planned-sport';
 import { aboutOf, friendsIn, isCall, isWork, type Known } from './topic';
 
 @Injectable()
@@ -208,6 +209,25 @@ export class PlannerService {
         .where(and(eq(plannerItem.id, id), eq(plannerItem.userId, userId))),
     );
     await this.logSeen(userId, id, before);
+  }
+
+  /** Ticks off what a workout was planned as. */
+  async tickOffSport(
+    userId: number,
+    workout: { type: string; day: string; time: string },
+    times: number,
+  ): Promise<void> {
+    const items = await this.getOwn(userId, workout.day, workout.day);
+    const planned = plannedAs(items, workout, times);
+    if (!planned) return;
+    const before = await this.getItem(userId, planned.id);
+    await this.db
+      .update(plannerItem)
+      .set({ done: 1 })
+      .where(
+        and(eq(plannerItem.id, planned.id), eq(plannerItem.userId, userId)),
+      );
+    await this.logSeen(userId, planned.id, before);
   }
 
   /** Only another time, on the same day. */

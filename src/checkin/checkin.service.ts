@@ -94,6 +94,26 @@ export class CheckinService {
       .onDuplicateKeyUpdate({ set: values });
   }
 
+  /** Adds what isn't filled in yet: what you changed by hand stays. */
+  async fillSleep(
+    userId: number,
+    {
+      day,
+      ...night
+    }: { day: string } & Pick<
+      typeof sleep.$inferSelect,
+      'bedtime' | 'wakeTime' | 'score'
+    >,
+  ) {
+    const [own] = await this.getSleep(userId, day, day);
+    await this.saveSleep(userId, day, {
+      bedtime: own?.bedtime ?? night.bedtime,
+      wakeTime: own?.wakeTime ?? night.wakeTime,
+      score: own?.score ?? night.score,
+      rested: own?.rested ?? null,
+    });
+  }
+
   /** `review`: how the day went, the evening's entry in the journal. */
   async getDayPlan(userId: number, day: string) {
     const [[row], review] = await Promise.all([

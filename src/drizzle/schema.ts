@@ -226,7 +226,7 @@ export const sleep = mysqlTable(
     day: day(),
     bedtime: time('BEDTIME'),
     wakeTime: time('WAKE_TIME'),
-    // Garmin's, copied by hand
+    // Garmin's
     score: int('SCORE'),
     rested: tinyint('RESTED'),
   },
@@ -330,17 +330,19 @@ export const workout = mysqlTable(
     // Football: training or match
     footballKind: varchar('FOOTBALL_KIND', { length: 10 }),
     notes: text('NOTES'),
-    // Set for what came from Strava: never sent to the AI
-    stravaId: varchar('STRAVA_ID', { length: 30 }),
+    // Set for what came from Garmin: never sent to the AI. The column has the
+    // name of the import before it
+    garminId: varchar('STRAVA_ID', { length: 30 }),
     heartRate: int('HEART_RATE'),
     elevation: int('ELEVATION'),
   },
   (table) => [
     index('idx_workout_user_day').on(table.userId, table.day),
-    unique('idx_workout_strava').on(table.userId, table.stravaId),
+    unique('idx_workout_strava').on(table.userId, table.garminId),
   ],
 );
 
+// Not in use any more: workouts come from Garmin now
 export const stravaAccount = mysqlTable('strava_account', {
   userId: bigint('USER_ID', { mode: 'number' })
     .primaryKey()

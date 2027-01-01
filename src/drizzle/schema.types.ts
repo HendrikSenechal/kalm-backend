@@ -114,6 +114,8 @@ export interface Settings {
   areas: Area[];
   // What they work towards, in their words: read every morning. Null: not set
   goalText: string | null;
+  // The last day your key for Garmin works; null: not known, no warnings
+  garminKeyExpires: string | null;
   // Shown in the planner and planned around, by their secret iCal links
   calendars: Calendar[];
   calendarBlocks: CalendarBlock[];

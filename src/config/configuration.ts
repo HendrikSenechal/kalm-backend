@@ -74,11 +74,12 @@ export default () => ({
     bucket: process.env.R2_BUCKET || '',
     folder: process.env.STORAGE_FOLDER || 'uploads',
   },
-  strava: {
-    clientId: process.env.STRAVA_CLIENT_ID || '',
-    clientSecret: process.env.STRAVA_CLIENT_SECRET || '',
+  garmin: {
+    apiKey: (process.env.GARMIN_API_KEY || '').trim(),
     // Only changed by tests
-    url: trimSlash(process.env.STRAVA_URL) || 'https://www.strava.com',
+    url:
+      trimSlash(process.env.GARMIN_URL) ||
+      'https://personal.connectapi.garmin.com',
   },
 });
 
@@ -93,7 +94,7 @@ export interface ServerConfig {
   push: PushConfig;
   ai: AiConfig;
   storage: StorageConfig;
-  strava: StravaConfig;
+  garmin: GarminConfig;
 }
 
 export interface StorageConfig {
@@ -144,8 +145,7 @@ export interface AiConfig {
   groqModels: string[];
 }
 
-export interface StravaConfig {
-  clientId: string;
-  clientSecret: string;
+export interface GarminConfig {
+  apiKey: string;
   url: string;
 }

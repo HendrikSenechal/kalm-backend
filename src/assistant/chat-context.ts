@@ -16,8 +16,8 @@ import { type Guide } from './answers';
 import { type ChatRow } from './chat.store';
 import { type howItGoes } from '../planning/how-it-goes';
 
-// What the assistant gets to see while chatting. Nothing from Strava (its API
-// agreement): with workouts from there, neither the habits they complete
+// What the assistant gets to see while chatting. Of Garmin only the nights:
+// with workouts from there, neither those nor the habits they complete
 
 const MOST_GOALS = 30;
 const MOST_TODOS = 40;
@@ -77,10 +77,10 @@ export const habitsThisWeek = (
   habits: ResultOf<HabitService['withCounts']>,
   { pauses }: Settings,
   day: string,
-  hasStrava: boolean,
+  hasGarmin: boolean,
 ) =>
   habits
-    .filter(({ sport }) => !(hasStrava && sport))
+    .filter(({ sport }) => !(hasGarmin && sport))
     .map((habit) => {
       const { id, name, frequency, counts, routineId, target } = habit;
       const week = weekStart(day);
@@ -102,7 +102,8 @@ export const recently = ({
   lately,
   moods,
   nights,
-  facts: { days, hasStrava },
+  lateNights,
+  facts: { days, hasGarmin },
   habits,
   patterns,
   planned,
@@ -111,7 +112,10 @@ export const recently = ({
 }: {
   lately: ReturnType<typeof howItGoes>;
   moods: ResultOf<CheckinService['getRange']>;
-  nights: ResultOf<CheckinService['getSleep']>;
+  nights: (ResultOf<CheckinService['getSleep']>[number] & {
+    goal: string | null;
+  })[];
+  lateNights: number;
   facts: ResultOf<InsightService['facts']>;
   habits: ReturnType<typeof habitsThisWeek>;
   patterns: ResultOf<InsightService['insights']>;
@@ -130,16 +134,19 @@ export const recently = ({
   sleep: nights.map((night) => ({
     day: night.day,
     bedtime: night.bedtime,
+    bedtimeGoal: night.goal,
     wakeTime: night.wakeTime,
+    score: night.score,
     rested: night.rested,
   })),
+  lateNightsInARow: lateNights || null,
   days: days.map(({ day, breakfast, hangout, workout }) => ({
     day,
     breakfast: breakfast ?? 'no meals logged',
     sawFriends: hangout,
-    ...(hasStrava ? {} : { moved: workout }),
+    ...(hasGarmin ? {} : { moved: workout }),
   })),
-  ...(hasStrava
+  ...(hasGarmin
     ? { sport: 'Kept out of your sight: draw no conclusions about it' }
     : {}),
   habits,

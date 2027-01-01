@@ -95,6 +95,10 @@ const NOTIFICATION_TYPES = [
   'checkin',
   'habit',
   'winddown',
+  // The same, when bedtime keeps slipping
+  'sleep',
+  // The one for Garmin runs out
+  'key',
   'todo',
   'pattern',
   'weekly',
@@ -114,6 +118,8 @@ export const PUSHED: NotificationType[] = [
   'checkin',
   'food',
   'lettinggo',
+  'sleep',
+  'key',
   'report',
 ];
 
